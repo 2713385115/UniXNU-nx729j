@@ -184,3 +184,15 @@ source-corecrypto14-bootstrap，原有 POST 和完整性检查不变。共 21 �
 参考 [NX789J 的分段核验](https://github.com/GIT-LINCC/nx789j-hakios-ios26/blob/2399474bf91ca7bde0b535b628e609440dfd3cf6/scripts/kernel/build_kernel_t117.sh)，
 将构建和最终 Mach-O 核验分开。失败时报告未剥离文件大小、摘要、注册符号和候选产物存在性。
 不复制其 arm64e 编译参数、板级驱动、分区或镜像。以上为主机检查，未验证运行时自检和启动。
+
+### 第十七轮：注册代码被条件编译排除
+
+[50866997149](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50866997149)
+产生 18,336,456 字节未剥离文件，但链接后报缺少显式源码提供者入口，未生成 kernel.macho 或其记录。
+[UniXNU 构建脚本](https://github.com/UniXNU/UniXNU/blob/733ec93c4b6e41e9b08eef71c7062a9f4758418f/scripts/build-xnu-4k-baseline.sh#L626)
+通过 CFLAGS_EXTRA 传入 -DXNU_SOURCE_CORECRYPTO14=1。
+[8796 的 CFLAGS](https://github.com/apple-oss-distributions/xnu/blob/xnu-8796.121.2/makedefs/MakeInc.def#L554)
+未读取该变量。第 22 项按 [10063 的写法](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/makedefs/MakeInc.def)
+在通用 CFLAGS 末尾追加 CFLAGS_EXTRA；未设置时为空，逐对象参数仍在其后。
+云端同时检查 prng_random.o.json 中的有效宏、最终内核入口与摘要；失败仅报告宏状态，不输出原始编译命令。
+未改动源码提供者、链接后完整性检查或运行时自检。仍为 --skip-prelink 原生构建。

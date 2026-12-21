@@ -20,3 +20,4 @@ xcode26-iig-iorpc-8796.patch
 kperf-without-kpc-8796.patch
 compile-records-8796.patch
 pthread-jit-entitled-callback-8796.patch
+cflags-extra-8796.patch

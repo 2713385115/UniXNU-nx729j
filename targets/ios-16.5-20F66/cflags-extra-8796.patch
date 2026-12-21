@@ -1,0 +1,12 @@
+--- a/makedefs/MakeInc.def
++++ b/makedefs/MakeInc.def
+@@ -560,7 +560,8 @@
+ 		  $(DEPLOYMENT_TARGET_FLAGS) \
+ 		  $(DEPLOYMENT_TARGET_DEFINES) \
+ 		  $(BOUND_CHECKS_DEFINES) \
+-		  $(DEFINES)
++		  $(DEFINES) \
++		  $(CFLAGS_EXTRA)
+ 
+ #
+ # Default C++ flags

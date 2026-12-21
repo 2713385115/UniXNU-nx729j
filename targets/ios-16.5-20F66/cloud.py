@@ -51,13 +51,38 @@ def check_plan(u, board, soc):
     print('Native only;',len(planned),'platform patches. No IPSW, payload or boot image.')
 
 
+def provider_define(native):
+    """Inspect the clang -MJ record used to build libpthread, without logging argv."""
+    recipe = native.parent/'osfmk/DEVELOPMENT/prng_random.o.json'
+    if not recipe.is_file():
+        return 'no-record'
+    try:
+        args = json.loads(recipe.read_text().strip().rstrip(','))['arguments']
+        if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+            return 'invalid-record'
+    except (ValueError, KeyError, TypeError, OSError):
+        return 'invalid-record'
+    state = 'absent'
+    it = iter(args)
+    for flag in it:
+        if flag in ('-D', '-U'):
+            flag += next(it, '')
+        if flag == '-UXNU_SOURCE_CORECRYPTO14':
+            state = 'undefined'
+        elif flag in ('-DXNU_SOURCE_CORECRYPTO14', '-DXNU_SOURCE_CORECRYPTO14=1'):
+            state = 'enabled'
+        elif flag.startswith('-DXNU_SOURCE_CORECRYPTO14='):
+            state = 'other'
+    return state
+
+
 def report_failure(u):
     """Only fixed diagnostic labels, file sizes and digests leave the runner."""
     work = u/'out/nx729j'/OS/'nx729j'
     native = work/'tree'/CONFIG['kernel']['prelink']['kernel']
     candidate = work/'kernel/kernel.macho'
     log = work/'logs/kernel.log'
-    status = ['kernel.log=' + str(log.is_file()), 'candidate=' + str(candidate.is_file()),
+    status = ['prng_define=' + provider_define(native), 'kernel.log=' + str(log.is_file()), 'candidate=' + str(candidate.is_file()),
               'record=' + str(candidate.with_suffix('.json').is_file())]
     if native.is_file():
         raw = native.read_bytes()
@@ -83,6 +108,8 @@ def report_failure(u):
 
 def check_output(u):
     work = u/'out/nx729j'/OS/'nx729j'
+    native = work/'tree'/CONFIG['kernel']['prelink']['kernel']
+    need(provider_define(native)=='enabled','expected source provider define in prng_random.o')
     output = work/'kernel/kernel.macho'
     record = json.loads(output.with_suffix('.json').read_bytes())
     raw = output.read_bytes()

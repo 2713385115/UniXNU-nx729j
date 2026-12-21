@@ -65,9 +65,11 @@
     "xcode26-iig-iorpc-8796",
     "kperf-without-kpc-8796",
     "compile-records-8796",
-    "pthread-jit-entitled-callback-8796"
+    "pthread-jit-entitled-callback-8796",
+    "cflags-extra-8796"
   ],
   "zero_init_preserved": true,
+  "cflags_extra_rule_checked": true,
   "source_provider_registration_checked": true,
   "pthread_jit_slot_checked": true,
   "compile_record_rules": [
@@ -118,7 +120,7 @@
     "timer_hz": 19200000,
     "crypto_provider": "source",
     "original_aes_binding": false,
-    "planned_patch_count": 21,
+    "planned_patch_count": 22,
     "full_patch_series": false
   },
   "fat_negative_tests": 9,

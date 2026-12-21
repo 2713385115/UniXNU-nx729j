@@ -16,7 +16,8 @@ RECORD_PATCH = HERE/'compile-records-8796.patch'
 JIT_PATCH = HERE/'pthread-jit-entitled-callback-8796.patch'
 JIT_HEADER = 'bsd/sys/pthread_shims.h'
 JIT_SOURCE = 'bsd/pthread/pthread_shims.c'
-LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,RPC_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH)
+FLAGS_PATCH = HERE/'cflags-extra-8796.patch'
+LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,RPC_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH,FLAGS_PATCH)
 RECORD_RULE = 'makedefs/MakeInc.rule'
 KPC_FILES = ('osfmk/kperf/kperf_kpc.h','osfmk/kperf/kperf_kpc.c','osfmk/kperf/action.c',
              'osfmk/arm64/pcb.c','osfmk/kern/sched_prim.c')
@@ -461,6 +462,22 @@ def check_patches(u,x):
              '.proc_get_pthread_jit_allowlist2 = proc_get_pthread_jit_allowlist,' in expected and
              source.read_text()==expected.replace(old_entry,new_entry),'unexpected JIT entitlement shim')
         group.append(JIT_PATCH.stem)
+        # Keep per-object overrides (notably the prelinked -U) after the common flags.
+        before=makefile.read_text()
+        need(apply(FLAGS_PATCH,True) and apply(FLAGS_PATCH,False),'CFLAGS_EXTRA backport')
+        original='\t\t  $(BOUND_CHECKS_DEFINES) \\\n\t\t  $(DEFINES)\n'
+        extended=original[:-1]+' \\\n\t\t  $(CFLAGS_EXTRA)\n'
+        need(before.count(original)==1 and makefile.read_text()==before.replace(original,extended),
+             'only append extra flags to CFLAGS')
+        build=(u/'scripts/build-xnu-4k-baseline.sh').read_text()
+        need('CFLAGS_EXTRA="$EXTRA_CFLAGS"' in build and
+             'EXTRA_CFLAGS="$EXTRA_CFLAGS -DXNU_SOURCE_CORECRYPTO14=1"' in build and
+             'prng_random.o_CFLAGS_ADD=-UXNU_SOURCE_CORECRYPTO14' in build,
+             'unexpected provider flags in build recipe')
+        for rule in ('C_RULE_1A=', 'P_RULE_1A='):
+            command=next(line for line in rules.splitlines() if line.startswith(rule))
+            need(command.index('${CFLAGS}')<command.index('${$@_CFLAGS_ADD}'),'object flags must come last')
+        group.append(FLAGS_PATCH.stem)
         provider=(root/'osfmk/prng/prng_random.c').read_text()
         need(provider.count('STARTUP(EARLY_BOOT, STARTUP_RANK_FIRST, source_corecrypto14_bootstrap);')==1
              and 'source_corecrypto14_status = corecrypto_kext_start(&info, NULL);' in provider
@@ -485,7 +502,7 @@ def check_patches(u,x):
              (root/'pexpert/pexpert/arm64/BCM2837.h').is_file(),'Missing prior BCM2837 support')
     return dict(public_xnu_candidate=CONFIG['os']['xnu_version'],source_matches_shipped_version=False,
                 independently_applicable=base,ordered_apply_only=group,zero_init_preserved=True,
-                source_provider_registration_checked=True,pthread_jit_slot_checked=True,compile_record_rules=flagged,kperf=True,kpc=False,task_kpc_init_guarded=True,iorpc_native_only=True,prelinked_abi_verified=False)
+                cflags_extra_rule_checked=True,source_provider_registration_checked=True,pthread_jit_slot_checked=True,compile_record_rules=flagged,kperf=True,kpc=False,task_kpc_init_guarded=True,iorpc_native_only=True,prelinked_abi_verified=False)
 
 
 if __name__ == '__main__':
