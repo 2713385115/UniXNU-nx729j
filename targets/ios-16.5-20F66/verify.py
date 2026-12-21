@@ -13,6 +13,10 @@ RPC_HEADERS = ('iokit/DriverKit/IORPC.h','iokit/IOKit/IORPC.h')
 RPC_SERVER = 'iokit/Kernel/IOUserServer.cpp'
 KPC_PATCH = HERE/'kperf-without-kpc-8796.patch'
 RECORD_PATCH = HERE/'compile-records-8796.patch'
+JIT_PATCH = HERE/'pthread-jit-entitled-callback-8796.patch'
+JIT_HEADER = 'bsd/sys/pthread_shims.h'
+JIT_SOURCE = 'bsd/pthread/pthread_shims.c'
+LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,RPC_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH)
 RECORD_RULE = 'makedefs/MakeInc.rule'
 KPC_FILES = ('osfmk/kperf/kperf_kpc.h','osfmk/kperf/kperf_kpc.c','osfmk/kperf/action.c',
              'osfmk/arm64/pcb.c','osfmk/kern/sched_prim.c')
@@ -42,7 +46,7 @@ def stage_probe(root,probe):
     patchdir=target/'patches/xnu'
     patchdir.mkdir(parents=True)
     shutil.copyfile(HERE/'series',patchdir/'series')
-    for patch in (CLANG_PATCH,UIO_PATCH,RPC_PATCH,KPC_PATCH,RECORD_PATCH):
+    for patch in LOCAL_PATCHES:
         shutil.copyfile(patch,patchdir/patch.name)
     for key in SAMPLE:
         if key in REPLACED:
@@ -106,7 +110,7 @@ def resolve_board(u,soc):
             flags=kernel.xnu_env(ctx)
             env=kernel.version_env({},ctx)
             order=[p.stem for p in patches.plan(ctx,{})]
-            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[CLANG_PATCH.stem,UIO_PATCH.stem,RPC_PATCH.stem,KPC_PATCH.stem,RECORD_PATCH.stem],'patches.plan order')
+            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES],'patches.plan order')
             sources,_=feeds.read_sources(ctx)
         need(ctx.board['board']['os_profile']==name and ctx.board['soc']['name']=='sm8550','profile selection')
         need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','OS identity')
@@ -301,7 +305,7 @@ def check_patches(u,x):
     upstream = {Path(line).stem:u/'patches/xnu'/Path(line).name
                 for line in series if Path(line).stem in SAMPLE}
     need(list(upstream)==SAMPLE,'Unexpected patch order')
-    files = {'osfmk/kern/task.c','osfmk/kern/task.h',RECORD_RULE,*KPC_FILES,*RPC_HEADERS,RPC_SERVER,'bsd/sys/uio_internal.h','makedefs/MakeInc.def','config/MASTER.arm64.bcm2837','pexpert/pexpert/arm64/BCM2837.h'}
+    files = {'osfmk/kern/task.c','osfmk/kern/task.h',RECORD_RULE,JIT_HEADER,JIT_SOURCE,*KPC_FILES,*RPC_HEADERS,RPC_SERVER,'bsd/sys/uio_internal.h','makedefs/MakeInc.def','config/MASTER.arm64.bcm2837','pexpert/pexpert/arm64/BCM2837.h'}
     for patch in upstream.values():
         data = patch.read_bytes().replace(b'\r\n',b'\n')
         need(data == git(u,'show','HEAD:'+patch.relative_to(u).as_posix()), 'Not pristine: '+patch.name)
@@ -403,6 +407,25 @@ def check_patches(u,x):
              rules.count(' -MJ $@.json ')==3 and rules.replace(' -MJ $@.json','')==pristine,
              'expect one compile record per assembly, C and C++ object')
         group.append(RECORD_PATCH.stem)
+        header,source=root/JIT_HEADER,root/JIT_SOURCE
+        old_header,old_source=header.read_text(),source.read_text()
+        need(apply(JIT_PATCH,True) and apply(JIT_PATCH,False),'libpthread 519 JIT callback')
+        slot=('\t/* reclaimable after rdar://81291169 */\n'
+              '\tbool (*proc_get_pthread_jit_allowlist)(struct proc *t);')
+        replacement='\tbool (*proc_get_jit_entitled)(struct proc *t);'
+        need(old_header.count(slot)==1 and header.read_text()==old_header.replace(slot,replacement),
+             'change only the reclaimed callback; keep signature, offset and allowlist2')
+        shim=('static bool\nproc_get_jit_entitled(struct proc *t)\n{\n'
+              '\ttask_t task = proc_task(t);\n\tif (!task) {\n\t\treturn false;\n\t}\n\n'
+              '\tpmap_t pmap = get_task_pmap(task);\n\treturn pmap_get_jit_entitled(pmap);\n}')
+        expected,n=re.subn(r'static bool\nold_proc_get_pthread_jit_allowlist\(struct proc \*t\)\n\{.*?\n\}',
+                           lambda _:shim,old_source,flags=re.S)
+        old_entry='.proc_get_pthread_jit_allowlist = old_proc_get_pthread_jit_allowlist,'
+        new_entry='.proc_get_jit_entitled = proc_get_jit_entitled,'
+        need(n==1 and expected.count(old_entry)==1 and
+             '.proc_get_pthread_jit_allowlist2 = proc_get_pthread_jit_allowlist,' in expected and
+             source.read_text()==expected.replace(old_entry,new_entry),'unexpected JIT entitlement shim')
+        group.append(JIT_PATCH.stem)
         pthread=(root/'bsd/kern/source_pthread_bootstrap.c').read_text()
         need('pthread_start(&info, NULL)' in pthread and
              'STARTUP(EARLY_BOOT, STARTUP_RANK_SECOND, source_pthread_bootstrap);' in pthread,
@@ -422,7 +445,7 @@ def check_patches(u,x):
              (root/'pexpert/pexpert/arm64/BCM2837.h').is_file(),'Missing prior BCM2837 support')
     return dict(public_xnu_candidate=CONFIG['os']['xnu_version'],source_matches_shipped_version=False,
                 independently_applicable=base,ordered_apply_only=group,zero_init_preserved=True,
-                compile_record_rules=flagged,kperf=True,kpc=False,task_kpc_init_guarded=True,iorpc_native_only=True,prelinked_abi_verified=False)
+                pthread_jit_slot_checked=True,compile_record_rules=flagged,kperf=True,kpc=False,task_kpc_init_guarded=True,iorpc_native_only=True,prelinked_abi_verified=False)
 
 
 if __name__ == '__main__':

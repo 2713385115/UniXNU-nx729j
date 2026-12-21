@@ -62,9 +62,11 @@
     "xcode26-uio-stackbuf-8796",
     "xcode26-iig-iorpc-8796",
     "kperf-without-kpc-8796",
-    "compile-records-8796"
+    "compile-records-8796",
+    "pthread-jit-entitled-callback-8796"
   ],
   "zero_init_preserved": true,
+  "pthread_jit_slot_checked": true,
   "compile_record_rules": [
     "S_RULE_1A",
     "C_RULE_1A",
@@ -108,7 +110,7 @@
     "timer_hz": 19200000,
     "crypto_provider": "source",
     "original_aes_binding": false,
-    "planned_patch_count": 19,
+    "planned_patch_count": 20,
     "full_patch_series": false
   },
   "fat_negative_tests": 9,

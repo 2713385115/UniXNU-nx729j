@@ -142,3 +142,17 @@ task.h 的声明与 task.c 的释放路径已有 #if KPC，创建时的赋值缺
 上游脚本只向外层日志打印最后 4500 个字符，错误正文不可见。下轮从临时树内对应的逐文件日志
 提取首批编译诊断，不上传原始日志。另行加入脚本后续所需的 source-pthread-bootstrap 补丁，
 核验注册源文件存在；这不代表已修复 kern_support.c 或已完成链接。
+
+### 第十三轮：libpthread 519 与公开 XNU 8796 的回调差异
+
+[50823891851](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50823891851/job/156853253771)
+在 [kern_support.c:670](https://github.com/apple-oss-distributions/libpthread/blob/c0e60fb5ecfc54cf379c261d3f9572cc22ded891/kern/kern_support.c#L670)
+需要 proc_get_jit_entitled，但 8796.121.2 的 pthread_callbacks_s 尚无该成员。
+参考 [UniXNU 收录的 Apollo 记录](https://unixnu.com/zh/devices/apollo#packaging-findings)
+与 [同版补丁](https://github.com/Pistachio-Project/UniXNU-apollo/blob/a7efc0c292d341772ee8d30072ce11b3fe2dafb4/os-profiles/ios-16.5-20F66/patches/xnu-8796/pthread-jit-entitled-callback.patch)，
+第 20 项对照 Apple XNU 10063.121.3 的
+[接口](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.121.3/bsd/sys/pthread_shims.h)
+和[实现](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.121.3/bsd/pthread/pthread_shims.c)，
+复用旧的单参数槽位，保留 allowlist2 与其余表项。无 task 时返回 false，否则交给 pmap_get_jit_entitled。
+公开 8796.121.2 的 ARM pmap 实现返回 false，本补丁不改变它，也不代表运行时支持 JIT。
+仅用于本次源码同编，未验证旧二进制的回调语义、预链接或启动；未采用 Apollo 的硬件配置。

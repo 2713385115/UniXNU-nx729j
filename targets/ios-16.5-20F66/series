@@ -18,3 +18,4 @@ xcode26-uio-stackbuf-8796.patch
 xcode26-iig-iorpc-8796.patch
 kperf-without-kpc-8796.patch
 compile-records-8796.patch
+pthread-jit-entitled-callback-8796.patch
