@@ -114,7 +114,6 @@
     "source-pthread-bootstrap",
     "xcode26-auto-init-8796",
     "xcode26-uio-stackbuf-8796",
-    "xcode26-iig-iorpc-8796",
     "kperf-without-kpc-8796",
     "compile-records-8796",
     "pthread-jit-entitled-callback-8796",
@@ -135,7 +134,7 @@
   "task_kpc_init_guarded": true,
   "iorpc_arm64_sizes": {
     "original": 24,
-    "patched_kernel": 32,
+    "kernel": 24,
     "nonkernel": 24
   },
   "prelinked_abi_verified": false,
@@ -177,7 +176,7 @@
     "timer_hz": 19200000,
     "crypto_provider": "prelinked",
     "original_aes_binding": false,
-    "planned_patch_count": 23,
+    "planned_patch_count": 22,
     "full_patch_series": false
   },
   "fat_negative_tests": 9,

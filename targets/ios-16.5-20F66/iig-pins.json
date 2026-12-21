@@ -1,0 +1,15 @@
+{
+  "BuildSystem.h": "86499535ba7be756f76a2afdbe9249aed6ee85229c76832fd5db17480d7f1bf2",
+  "CXDiagnostic.h": "38ebaab016fd4faf9df6d2fc0c7e8dfffd8ae1740ae9126c077063a453b90afe",
+  "CXErrorCode.h": "fbcc4225b3dd36e6cb1a90d26472522ccd9fe3d78e65b99d820181c9a624539b",
+  "CXFile.h": "5c23551b7a08863501c992bda30d4fcc1b928a6881eca693a82f17b11a739e3c",
+  "CXSourceLocation.h": "e7933d26e763a579dddbd3bf20955433909ee24181206b2be0961d4179ac7eb9",
+  "CXString.h": "f71944bf92e5dedc1541aa9bc741f32bfa2e4e9700c0fd283380f3eb1c1b7b66",
+  "ExternC.h": "d64d9d58750dc7d240a8c35b3192d8801672200f3df3d6417695ae5e59c12cbc",
+  "Index.h": "15bcd5f87222fcdedb9e29668597ddf427f7de447a255858a9c7be4ce2145186",
+  "Platform.h": "db1d532d5337b1e9087dcfd8fcec2e37fa257c362a26174c57fda2ae4a5e58aa",
+  "auto-iorpc.patch": "3d17c68cf98bc77ab8fa8b441164ff622e024e4a77b1ece965a4a40bb9c3f366",
+  "iig-port-darwin-target.patch": "aa63f66fdf5422a0af9158734a231852c03fe0c86c4adc09c9bd2eeded9ebf4f",
+  "iig.cpp": "d0184312dfa77dc83c41f5cead494ddde9bf822597a38e79e22d476ae68ad194",
+  "patched.cpp": "8f0fbefef41791d865eb9e69444479ab2de6b8d28c3afea835eeb2df28c97772"
+}

@@ -8,7 +8,6 @@ Q = CONFIG['qualification']
 SAMPLE = ['apple-only-cpu-tunables', 'architectural-timer-entry', 'armvirt-platform-personality', 'cxx-flag-dependencies', 'external-archive-dependencies', 'kernel-sdk-root', 'local-availability', 'native-4k-bootstrap-capacity', 'native-dt-panic-region', 'non-apple-cache-monitor', 'non-apple-iommu-bootstrap', 'non-apple-pmap-field', 'source-corecrypto14-bootstrap', 'source-machine-layer', 'source-pthread-bootstrap']
 CLANG_PATCH = HERE/'xcode26-auto-init-8796.patch'
 UIO_PATCH = HERE/'xcode26-uio-stackbuf-8796.patch'
-RPC_PATCH = HERE/'xcode26-iig-iorpc-8796.patch'
 RPC_HEADERS = ('iokit/DriverKit/IORPC.h','iokit/IOKit/IORPC.h')
 RPC_SERVER = 'iokit/Kernel/IOUserServer.cpp'
 KPC_PATCH = HERE/'kperf-without-kpc-8796.patch'
@@ -17,7 +16,7 @@ JIT_PATCH = HERE/'pthread-jit-entitled-callback-8796.patch'
 JIT_HEADER = 'bsd/sys/pthread_shims.h'
 JIT_SOURCE = 'bsd/pthread/pthread_shims.c'
 FLAGS_PATCH = HERE/'cflags-extra-8796.patch'
-LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,RPC_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH,FLAGS_PATCH)
+LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH,FLAGS_PATCH)
 SPARSE = 'xnu-10063.141.1-sparse-index.patch'
 RECORD_RULE = 'makedefs/MakeInc.rule'
 KPC_FILES = ('osfmk/kperf/kperf_kpc.h','osfmk/kperf/kperf_kpc.c','osfmk/kperf/action.c',
@@ -404,26 +403,14 @@ def check_patches(u,x):
         need(before.replace(b'\r\n',b'\n').replace(old_decl,new_decl)==after.replace(b'\r\n',b'\n'),
              'unexpected UIO layout change')
         group.append(UIO_PATCH.stem)
-        headers=[root/k for k in RPC_HEADERS]
-        originals=[h.read_text() for h in headers]
-        server=(root/RPC_SERVER).read_text()
-        need(apply(RPC_PATCH,True) and apply(RPC_PATCH,False),'IIG compatibility')
-        field='#ifdef KERNEL\n\tIORPCMessage     * kernelContent;\n#endif /* KERNEL */\n'
-        for h,original in zip(headers,originals):
-            new=h.read_text()
-            need(new.count(field)==1 and new.replace(field,'')==original,'non-kernel IORPC change')
-            need('replySize;\n'+field+'};' in new,'unexpected IORPC layout')
-        need(headers[0].read_bytes()==headers[1].read_bytes(),'DriverKit/IOKit mismatch')
-        prefix=' '.join(originals[0].split('struct IORPC {',1)[1].split('};',1)[0].split())
-        need(prefix=='IORPCMessageMach * message; IORPCMessageMach * reply; uint32_t sendSize; uint32_t replySize;',
+        for path in (*RPC_HEADERS,RPC_SERVER):
+            need((root/path).read_bytes()==git(x,'show','HEAD:'+path),'modified RPC input: '+path)
+        headers=[(root/k).read_bytes() for k in RPC_HEADERS]
+        need(headers[0]==headers[1] and b'kernelContent' not in headers[0],'unexpected IORPC definition')
+        layout=' '.join(headers[0].decode().split('struct IORPC {',1)[1].split('};',1)[0].split())
+        need(layout=='IORPCMessageMach * message; IORPCMessageMach * reply; uint32_t sendSize; uint32_t replySize;',
              'unexpected original IORPC layout')
-        need('const IORPC rpc' in originals[0],'review IORPC dispatch convention')
-
-        new=(root/RPC_SERVER).read_text()
-        need(new.count('.kernelContent = message')==2 and
-             new.replace(', .kernelContent = message','').replace('\trpc.kernelContent = message;\n','')==server,
-             'expected only two kernel dispatch initializers')
-        group.append(RPC_PATCH.stem)
+        need(b'const IORPC rpc' in headers[0],'review IORPC dispatch convention')
         task_src=root/'osfmk/kern/task.c'
         before_task=task_src.read_text()
         before_kpc = [(root/k).read_text() for k in KPC_FILES]
@@ -532,7 +519,7 @@ def check_patches(u,x):
              (root/'pexpert/pexpert/arm64/BCM2837.h').is_file(),'Missing prior BCM2837 support')
     return dict(public_xnu_candidate=CONFIG['os']['xnu_version'],source_matches_shipped_version=False,
                 independently_applicable=base,ordered_apply_only=group,zero_init_preserved=True,
-                cflags_extra_rule_checked=True,source_provider_registration_checked=True,pthread_jit_slot_checked=True,compile_record_rules=flagged,kperf=True,kpc=False,task_kpc_init_guarded=True,iorpc_arm64_sizes=dict(original=24,patched_kernel=32,nonkernel=24),prelinked_abi_verified=False)
+                cflags_extra_rule_checked=True,source_provider_registration_checked=True,pthread_jit_slot_checked=True,compile_record_rules=flagged,kperf=True,kpc=False,task_kpc_init_guarded=True,iorpc_arm64_sizes=dict(original=24,kernel=24,nonkernel=24),prelinked_abi_verified=False)
 
 
 if __name__ == '__main__':

@@ -87,6 +87,15 @@ jobs:
       - name: Verify Apple 20F66 kernelcache and manifest
         timeout-minutes: 12
         run: python3 device/targets/ios-16.5-20F66/cloud.py cache --unixnu UniXNU --board probe
+      - name: Build pinned IIG for original four-field IORPC
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          tool="$PWD/device/targets/ios-16.5-20F66/iig8796.py"
+          python3 "$tool" build UniXNU "$RUNNER_TEMP/nx729j-iig"
+          echo "IIG=$RUNNER_TEMP/nx729j-iig/iig" >> "$GITHUB_ENV"
+          echo "NX729J_IIG_SCRIPT=$tool" >> "$GITHUB_ENV"
+          echo "NX729J_IIG_RESOURCE=$(xcrun --sdk iphoneos clang -print-resource-dir)" >> "$GITHUB_ENV"
       - name: Compile native XNU 8796.121.2 for arm64
         id: compile
         run: |
@@ -97,6 +106,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check original IORPC headers, generated dispatch and arm64 layout
+        run: python3 device/targets/ios-16.5-20F66/iig8796.py check UniXNU
       - name: Static prelink for 20F66 (not a boot image)
         id: prelink
         timeout-minutes: 10

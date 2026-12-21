@@ -31,7 +31,7 @@ python3 targets/ios-16.5-20F66/verify.py \
   19.2 MHz、PSCI SMC 和 GICv3。系统标识及显示资源属性逐项比对 Apple DT；未复制 Apple MMIO。
 - 固件报告 Darwin 22.5.0 / XNU 8796.122.4~1，公开源码 [8796.121.2](https://github.com/apple-oss-distributions/xnu/tree/xnu-8796.121.2)
   不是同版。DriverKit 和 TrustCache 头文件来源显式指向候选版本，不沿用 17 的默认值。
-- series 共 23 项：15 项平台与上游构建补丁（其中 3 项对 8796 调整）、7 项版本兼容补丁及 1 项稀疏索引补丁。
+- series 共 22 项：15 项平台与上游构建补丁（其中 3 项对 8796 调整）、6 项版本兼容补丁及 1 项稀疏索引补丁。
   ArmCpu 使用独立的临时组件副本，不计入 XNU 补丁数。
 - 主机核对 ml_processor_info 的 7 个字段、注册参数数量和 idle 回调；第十八轮完成最小组件组合的云端链接。
   这不包含板级深度休眠及依赖显示、GPU 的可选空闲掉电功能。
@@ -47,14 +47,20 @@ python3 device/targets/ios-16.5-20F66/cloud.py stage --unixnu UniXNU --board pro
 python3 UniXNU/unixnu defconfig nx729j_defconfig -D probe --os ios-16.5-20F66
 python3 device/targets/ios-16.5-20F66/cloud.py check --unixnu UniXNU --board probe
 python3 device/targets/ios-16.5-20F66/cloud.py cache --unixnu UniXNU --board probe
+export NX729J_IIG_SCRIPT="$PWD/device/targets/ios-16.5-20F66/iig8796.py"
+iig_dir="$(mktemp -d)/nx729j-iig"
+python3 "$NX729J_IIG_SCRIPT" build UniXNU "$iig_dir"
+export IIG="$iig_dir/iig"
+export NX729J_IIG_RESOURCE="$(xcrun --sdk iphoneos clang -print-resource-dir)"
 python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
 python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe
+python3 "$NX729J_IIG_SCRIPT" check UniXNU
 python3 UniXNU/unixnu build prelink -D probe --os ios-16.5-20F66 --kernelcache "$PWD/UniXNU/out/ipsw/20F66/kernelcache.decompressed"
 python3 device/targets/ios-16.5-20F66/cloud.py prelink --unixnu UniXNU --board probe
 ~~~
 
 工具链和固定版本见工作流。云端从 Apple 官方 IPSW 分段读取 BuildManifest 与 KernelCache，
-不上传系统文件或镜像。check 对照主机报告检查 23 项有序补丁和源码版本，output 检查原生输入，
+不上传系统文件或镜像。check 对照主机报告检查 22 项有序补丁和源码版本，output 检查原生输入，
 prelink 检查静态候选。qualification.json 只记录本地主机检查。历史原生基线见提交 08d1c4c。
 
 ### 20F66 首轮结果与本地变更
@@ -242,3 +248,16 @@ IORPC 仅完成静态布局核对：原始 arm64 结构长 24 字节，内核 II
 本地主机另用 libclang 18.1.1 对 arm64-apple-ios16.5 下的独立 IORPC 声明测量：
 原字段偏移 0/8/16/20，新增指针偏移 24，两种布局均按 8 字节对齐；不代表跨组件调用已验证。
 未生成启动镜像，未写入设备。下一步先核对跨组件 ABI、驱动清单与 UEFI/ADT 输入。
+
+### 恢复 8796 的四字段 IORPC
+
+移除旧的内核扩展字段补丁，保留两份 Apple IORPC.h 和 IOUserServer.cpp。
+历史补丁编号按各轮提交记录。参考 [UniXNU 收录的 MH2LM 记录](https://unixnu.com/zh/devices/mh2lm)
+和 [shenli99 的 IIG 补丁](https://github.com/shenli99/UniXNU-mh2lm/blob/bd3ee7e04512827ff7da3980a5f0923db47832f4/patches/toolchain/0001-iig-port-auto-iorpc.patch)，仅复用生成器适配，不采用其他板级配置。
+
+iig8796.py 在 macOS 宿主以 Xcode libclang 构建 [Nyktis/iig-port](https://github.com/Nyktis/iig-port/tree/ea6d147d668ca15d490da638012243fcd705f30d)，使用 LLVM 18.1.8 的 clang-c 声明。
+iig-pins.json 固定所有输入及顺序应用两项补丁后的 LF 源文件摘要。
+通过 IIG 环境变量选择工具，指定四字段生成模式和目标 arm64-apple-ios16.5，不修改 SDK。
+拒绝生成实现出现 kernelContent，并要求 OSObject 实现使用 IORPCMessageFromMach。
+预链接前比较三个源文件与 XNU Git 原文，分别检查 KERNEL 与非 KERNEL 的结构长度、对齐和字段偏移。
+这些是静态检查，不代表已验证原厂组件的调用行为或可启动性。
