@@ -88,11 +88,16 @@
   ],
   "registration_args": 4,
   "optional_idle_dependencies": [
+    "arm64_platform_sleep_hook",
+    "arm64_platform_idle_enter_hook",
+    "arm64_platform_idle_resume_hook",
     "native_legacy_panel_off",
     "native_external_display_active",
     "sheng_system_sleeping",
     "sheng_sched_has_active_gpu_render"
   ],
+  "armcpu_probe_sha256": "7f1e9d9826091426f70f4e3f38e2a51a397a24f7c992c516254b1586bd235101",
+  "board_pm_hooks": false,
   "driver_link_tested": false,
   "profile": {
     "name": "ios-16.5-20F66",

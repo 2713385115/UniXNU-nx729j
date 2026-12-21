@@ -276,6 +276,22 @@ def check_tree(manifest, image, hardware, board):
                 gic_verified=True,firmware_tree_replaced=False,device_verified=False)
 
 
+def stage_cpu(u,probe):
+    """Apply the native-only component overlay in a fresh device-local checkout."""
+    source=u/'drivers/ArmCpu'
+    dest=probe/'drivers/ArmCpu'
+    pin=json.loads((HERE.parents[1]/'docs/pins.json').read_bytes())['modules']['ArmCpu']
+    need(not dest.exists() and git(source,'rev-parse','HEAD').decode().strip()==pin,'ArmCpu input')
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    git(source,'clone','-q','--no-hardlinks','--no-checkout','.',str(dest.resolve()))
+    git(dest,'config','core.autocrlf','false')
+    git(dest,'checkout','-q','--detach',pin)
+    git(dest,'apply','--check',str(HERE/'armcpu-no-board-pm.patch'))
+    git(dest,'apply',str(HERE/'armcpu-no-board-pm.patch'))
+    need(git(dest,'diff','--name-only').splitlines()==[b'ArmCpu.cpp'],'unexpected driver changes')
+    return dest
+
+
 def check_cpu(u,x):
     driver=git(u/'drivers/ArmCpu','show','HEAD:ArmCpu.cpp').decode()
     header=git(x,'show','HEAD:osfmk/arm/machine_routines.h').decode()
@@ -291,11 +307,30 @@ def check_cpu(u,x):
          (u/'scripts/build-xnu-4k-baseline.sh').read_text(),'timer flag')
     for name in ('iokit/DriverKit/IORPC.h','iokit/DriverKit/crypto/aes.h','EXTERNAL_HEADERS/TrustCache/API.h'):
         need(git(x,'ls-tree','HEAD','--',name),'missing header '+name)
-    weak=['native_legacy_panel_off','native_external_display_active','sheng_system_sleeping',
+    weak=['arm64_platform_sleep_hook','arm64_platform_idle_enter_hook','arm64_platform_idle_resume_hook',
+          'native_legacy_panel_off','native_external_display_active','sheng_system_sleeping',
           'sheng_sched_has_active_gpu_render']
     for name in weak:
-        need(re.search(r'\b'+name+r'\b.*weak_import',driver),'optional input '+name)
+        need(re.search(r'\b'+name+r'\b[^;]*weak_import',driver),'optional input '+name)
+    with tempfile.TemporaryDirectory() as tmp:
+        dest=stage_cpu(u,Path(tmp))
+        data=(dest/'ArmCpu.cpp').read_bytes()
+        text=data.decode()
+        prefix=('// 20F66 native probe: no board sleep/idle callbacks or display/GPU state providers.\n'
+                '#define ARMCPU_BOARD_PM_HOOKS 0\n')
+        need(text.count(prefix)==1,'board power policy')
+        text=text.replace(prefix,'')
+        guard=r'^#if ARMCPU_BOARD_PM_HOOKS\n(.*?)^#endif /\* ARMCPU_BOARD_PM_HOOKS \*/\n'
+        enabled,n=re.subn(guard,r'\1',text,flags=re.M|re.S)
+        need(n==5 and enabled.replace('armcpuPlatformSleep (boolean_t bootCpu) __attribute__((unused));',
+                                      'armcpuPlatformSleep (boolean_t bootCpu);')==driver,'unexpected ArmCpu drift')
+        off=re.sub(r'//[^\n]*','',re.sub(guard,'',text,flags=re.M|re.S))
+        need(not any(name in off for name in weak+['gSleepEnabled = true','gPsciIdleInstalled = true']),
+             'optional provider still referenced')
+        for marker in ('ml_processor_register (&info,','prepareGic ()','psciConduit (&hvc)','&ArmCpu::idleNotify'):
+            need(off.count(marker)==driver.count(marker)>0,'CPU path changed: '+marker)
     return dict(cpu_fields=fields,registration_args=4,optional_idle_dependencies=weak,
+                armcpu_probe_sha256=hashlib.sha256(data).hexdigest(),board_pm_hooks=False,
                 driver_link_tested=False)
 
 

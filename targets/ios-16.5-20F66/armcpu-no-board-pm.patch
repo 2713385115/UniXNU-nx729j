@@ -1,0 +1,135 @@
+Copyright (c) 2026, ArmCpu contributors. All rights reserved.
+
+SPDX-License-Identifier: BSD-2-Clause-Patent
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+Subject to the terms and conditions of this license, each copyright holder
+and contributor hereby grants to those receiving rights under this license
+a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+(except for failure to satisfy the conditions of this license) patent
+license to make, have made, use, offer to sell, sell, import, and otherwise
+transfer this software, where such license applies only to those patent
+claims, already acquired or hereafter acquired, licensable by such copyright
+holder or contributor that are necessarily infringed by:
+
+(a) their Contribution(s) (the licensed copyrights of copyright holders and
+    non-copyrightable additions of contributors, in source or binary form)
+    alone; or
+
+(b) combination of their Contribution(s) with the work of authorship to
+    which such Contribution(s) was added by such copyright holder or
+    contributor, if, at the time the Contribution is added, such addition
+    causes such combination to be necessarily infringed. The patent license
+    shall not apply to any other combinations which include the
+    Contribution.
+
+Except as expressly stated above, no rights or licenses from any copyright
+holder or contributor is granted under this license, whether expressly, by
+implication, estoppel or otherwise.
+
+DISCLAIMER
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+diff --git a/ArmCpu.cpp b/ArmCpu.cpp
+--- a/ArmCpu.cpp
++++ b/ArmCpu.cpp
+@@ -68,6 +68,9 @@
+ volatile int32_t armcpu_sleep_last_cpu_off_rc = 0;
+ volatile uint32_t armcpu_sleep_deep[ARMCPU_SLEEP_DEEP_SLOTS];
+ }
++// 20F66 native probe: no board sleep/idle callbacks or display/GPU state providers.
++#define ARMCPU_BOARD_PM_HOOKS 0
++#if ARMCPU_BOARD_PM_HOOKS
+ // The board XNU patch's hook in ml_arm_sleep (osfmk/arm64/cpu.c): called on each core on its way to sleep, the boot core last.
+ extern "C" void (*arm64_platform_sleep_hook) (boolean_t boot_cpu) __attribute__((weak_import));
+ extern "C" boolean_t (*arm64_platform_idle_enter_hook) (cpu_id_t cpu_id, boolean_t no_local_timer,
+@@ -77,6 +80,7 @@
+ extern "C" volatile uint32_t native_external_display_active __attribute__((weak_import));
+ extern "C" volatile uint32_t sheng_system_sleeping __attribute__((weak_import));
+ extern "C" bool sheng_sched_has_active_gpu_render (void) __attribute__((weak_import));
++#endif /* ARMCPU_BOARD_PM_HOOKS */
+ extern "C" void ml_arm_sleep (void) __attribute__ ((noreturn));
+ extern "C" boolean_t ml_is_quiescing (void);
+ // osfmk/arm/model_dep.c: nonzero while a debugger rendezvous (DebuggerXCallEnter, every stackshot and panic) is open; set before
+@@ -143,7 +147,9 @@
+ static volatile uint32_t gSleepDeepPending = 0;
+ // Opt-in PSCI CPU_SUSPEND idle core power-down (boot-arg armcpu-psci-idle=1|2|3|4; ArmCpuPsciIdle.h).
+ static bool gPsciIdleInstalled = false;
++#if ARMCPU_BOARD_PM_HOOKS
+ static bool gPsciIdleHvc = false;
++#endif /* ARMCPU_BOARD_PM_HOOKS */
+ static volatile uint32_t gPsciIdleMode = ARMCPU_PSCI_MODE_OFF;
+ static volatile uint32_t gPsciIdleReady = 0;
+ static volatile uint32_t gPsciParkedMask = 0;
+@@ -151,7 +157,7 @@
+ static struct armcpu_psci_core *gPsciCore = nullptr;
+ static const uint32_t kVirtualTimerPpi = 27;
+ static bool psciConduit (bool *hvc);
+-static void armcpuPlatformSleep (boolean_t bootCpu);
++static void armcpuPlatformSleep (boolean_t bootCpu) __attribute__((unused));
+ 
+ class ArmCpu : public IOCPU {
+   OSDeclareDefaultStructors (ArmCpu)
+@@ -181,8 +187,10 @@
+   void interrupt (void);
+   static void dispatch (void *target, void *, void *, int);
+   static void idleNotify (cpu_id_t cpu, boolean_t enter, uint64_t *timeout);
++#if ARMCPU_BOARD_PM_HOOKS
+   static boolean_t psciIdleEnter (cpu_id_t cpu, boolean_t noLocalTimer, boolean_t (*migrateLocalTimers) (void));
+   static void psciIdleResume (cpu_id_t cpu);
++#endif /* ARMCPU_BOARD_PM_HOOKS */
+   void restoreGicAfterPowerdown (uint64_t *rewakes);
+   void sleepDeepFinish (void);
+ public:
+@@ -720,6 +728,7 @@
+     __asm__ volatile ("mrs %0, mpidr_el1" : "=r" (bootMpidr));
+     armcpu_boot_mpidr = static_cast<uint32_t> (bootMpidr);
+     if ((!skipGic && !prepareGic ()) || !IOCPU::start (provider)) { return false; }
++#if ARMCPU_BOARD_PM_HOOKS
+     // Platform sleep: the hook goes in only with the switch on and a PSCI conduit to turn cores off; otherwise ml_arm_sleep keeps its
+     // own path and the system keeps its sleep-disabled default.
+     unsigned sleep = 0;
+@@ -759,6 +768,7 @@
+         arm64_platform_idle_resume_hook = &ArmCpu::psciIdleResume;
+       }
+     }
++#endif /* ARMCPU_BOARD_PM_HOOKS */
+   }
+   cpuName = OSSymbol::withCStringNoCopy ("ARM architectural boot CPU");
+   if (cpuName == nullptr) { return false; }
+@@ -1179,6 +1189,7 @@
+                                 gCounterHz * ARMCPU_PSCI_DEBUG_REKICK_US / 1000000ULL, &ops);
+ }
+ 
++#if ARMCPU_BOARD_PM_HOOKS
+ boolean_t ArmCpu::psciIdleEnter (cpu_id_t cpu, boolean_t noLocalTimer, boolean_t (*migrateLocalTimers) (void))
+ {
+   ArmCpu *self = static_cast<ArmCpu *> (cpu);
+@@ -1247,6 +1258,7 @@
+   pc.gicr_rewakes = rewakes;
+ }
+ 
++#endif /* ARMCPU_BOARD_PM_HOOKS */
+ // A core back through the reset vector after a PSCI power-down: its redistributor awake with SGIs and PPIs on, and its CPU interface on.
+ void ArmCpu::restoreGicAfterPowerdown (uint64_t *rewakes)
+ {

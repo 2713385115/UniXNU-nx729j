@@ -6,7 +6,7 @@ import struct
 import sys
 from pathlib import Path
 
-from verify import CONFIG, HERE, Q, git, need, stage_probe, check_native
+from verify import CONFIG, HERE, Q, git, need, stage_probe, stage_cpu, check_native
 
 OS = 'ios-16.5-20F66'
 
@@ -26,6 +26,10 @@ def check_plan(u, board, soc):
     for name, path in selected.items():
         need(path and git(path,'rev-parse','HEAD').decode().strip()==pins[name], name+' revision')
     report = json.loads((HERE/'qualification.json').read_bytes())
+    cpu = selected['ArmCpu'].resolve()
+    need(cpu == (board/'drivers/ArmCpu').resolve() and
+         hashlib.sha256((cpu/'ArmCpu.cpp').read_bytes()).hexdigest() == report['armcpu_probe_sha256'],
+         'ArmCpu probe override missing or changed')
     planned = [p.stem for p in patches.plan(ctx, modules)]
     need(planned == report['ordered_apply_only'], 'patch order differs from qualification')
     need(ctx.board['ipsw'] == CONFIG['ipsw'] and ctx.board['board']['os_profile']==OS, 'OS profile')
@@ -71,6 +75,7 @@ if __name__ == '__main__':
     need(git(u,'rev-parse','HEAD').decode().strip()==Q['unixnu_revision'],'UniXNU revision')
     if args.action == 'stage':
         stage_probe(u,board)
+        stage_cpu(u,board)
     elif args.action == 'check':
         check_plan(u,board,args.soc)
     else:

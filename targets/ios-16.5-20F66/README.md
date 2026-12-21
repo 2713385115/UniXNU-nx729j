@@ -156,3 +156,18 @@ task.h 的声明与 task.c 的释放路径已有 #if KPC，创建时的赋值缺
 复用旧的单参数槽位，保留 allowlist2 与其余表项。无 task 时返回 false，否则交给 pmap_get_jit_entitled。
 公开 8796.121.2 的 ARM pmap 实现返回 false，本补丁不改变它，也不代表运行时支持 JIT。
 仅用于本次源码同编，未验证旧二进制的回调语义、预链接或启动；未采用 Apollo 的硬件配置。
+
+### 第十四至十五轮：ArmCpu 的七个可选符号
+
+[第十四轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50836131907)
+进入原生内核最终链接。[第十五轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50843007949)
+定位到 ArmCpu.o 的 arm64_platform_{sleep,idle_enter,idle_resume}_hook、native_legacy_panel_off、
+native_external_display_active、sheng_system_sleeping 和 sheng_sched_has_active_gpu_render。
+[ArmCpu 固定版本](https://github.com/UniXNU/ArmCpu/blob/13a27d44b1693cfe9073af6ab6264f8a307eccf7/ArmCpu.cpp)
+使用 weak_import 声明，但本次链接仍要求定义。参见 [UniXNU 电源管理](https://unixnu.com/zh/porting/power)。
+
+cloud.py stage 在全新的 probe/drivers/ArmCpu 中检出同一提交，单独应用 armcpu-no-board-pm.patch，
+不纳入 XNU 的 20 项 series。仅对 20F66 原生试编译排除平台睡眠和 PSCI 空闲掉电回调；
+保留普通 idleNotify、次级核启动、GIC 和定时器。不添加虚假硬件状态或允许未定义符号。
+cloud.py check 核对 UniXNU 实际选择的组件路径和源码 SHA-256。主机已测试重复创建和源码漂移均被拒绝。
+不能据此认定休眠、显示、GPU 或真机启动可用。
