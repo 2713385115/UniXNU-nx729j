@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   native:
-    if: github.event.before == 'd999846a5a44de5bbe72689524a9d5edb15895f3' && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: startsWith(github.event.head_commit.message, '[build-20f66] ') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     runs-on: macos-26
     timeout-minutes: 240
     env:
@@ -68,7 +68,7 @@ jobs:
           set -euo pipefail
           python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink
           python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Report compile status and first diagnostic
+      - name: Report compile status and distinct diagnostics
         if: always()
         env:
           COMPILE: ${{ steps.compile.outcome }}
@@ -84,8 +84,9 @@ jobs:
               lines = f.read_text(errors='replace').splitlines()
               errors = [s for s in lines if re.search(r'(?i)(?:fatal )?error:|undefined symbols|no rule to make target',s)]
               if errors:
-                  msg = errors[0][:480].replace('%','%25').replace('::',': :')
-                  print(f'::error::{f.name}: {msg}')
+                  for error in list(dict.fromkeys(errors))[:6]:
+                      msg = error[:480].replace('%','%25').replace('::',': :')
+                      print(f'::error::{f.name}: {msg}')
                   break
           PY
           fi
