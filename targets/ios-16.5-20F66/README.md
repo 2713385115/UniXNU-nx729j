@@ -48,7 +48,7 @@ python3 targets/ios-16.5-20F66/verify.py \
 python3 device/targets/ios-16.5-20F66/cloud.py stage --unixnu UniXNU --board probe
 python3 UniXNU/unixnu defconfig nx729j_defconfig -D probe --os ios-16.5-20F66
 python3 device/targets/ios-16.5-20F66/cloud.py check --unixnu UniXNU --board probe
-python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink
+python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
 python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe
 ~~~
 
@@ -101,3 +101,9 @@ Xcode 26 生成的 OSObject.iig.cpp 引用 8796 没有的 IORPC::kernelContent�
 50787244111、50790105346 的源码树一致，GitHub 报告 macOS ARM64 容量不足，未执行构建步骤。
 改用 GitHub 标准 macos-26-intel 主机和 Xcode 26.6 交叉编译。目标仍为 arm64 / 20F66，
 保留 cloud.py 对输出架构的检查。构建主机的架构不代表目标设备的架构。
+
+### 第九轮：串行诊断的依据
+
+50792853898 已进入内核 bootstrap 并应用全部 16 项试编译补丁。日志只保留了等待子任务和
+make Error 2，无法确认此前 KPC 报错是否已解决。下一轮使用 -j 1，优先提取带位置的错误，
+缺失时只输出首个 make 失败前的有限上下文。保持内核、驱动和 SDK 选择不变。

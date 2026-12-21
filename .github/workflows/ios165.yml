@@ -68,10 +68,11 @@ jobs:
         id: compile
         run: |
           set -euo pipefail
-          python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink
+          python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
           python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Report compile status and distinct diagnostics
         if: always()
+        timeout-minutes: 3
         env:
           COMPILE: ${{ steps.compile.outcome }}
         run: |
@@ -84,10 +85,23 @@ jobs:
           logs = Path('UniXNU/out/nx729j/ios-16.5-20F66/nx729j/logs')
           for f in sorted(logs.glob('*.log'), key=lambda p: p.stat().st_mtime, reverse=True):
               lines = f.read_text(errors='replace').splitlines()
-              diagnostic = re.compile(r'(?i)(?:[^\s:]+:\d+(?::\d+)?:\s*(?:fatal )?error:|^(?:clang(?:\+\+)?|ld): (?:fatal )?error:|^Undefined symbols|No rule to make target)')
-              errors = [s[m.start():] for s in lines if (m := diagnostic.search(s))]
+              diagnostic = re.compile(r'(?i)(?:(?<!\S)[^\s:]+:\d+(?::\d+)?:\s*(?:fatal )?error:|^(?:clang(?:\+\+)?|ld): (?:fatal )?error:|^Undefined symbols|No rule to make target)')
+              errors = []
+              for s in lines:
+                  if not ('error:' in s or 'Undefined symbols' in s or 'No rule to make target' in s):
+                      continue
+                  if m := diagnostic.search(s):
+                      errors.append(s[m.start():])
               if not errors:
-                  errors = [s for s in lines if re.match(r'^(?:ld: |make(?:\[\d+\])?: \*\*\* )',s)]
+                  for i,s in enumerate(lines):
+                      if re.match(r'^make(?:\[\d+\])?: \*\*\* ',s):
+                          # Show short context before the first make failure or wait.
+                          for line in lines[max(0,i-16):i]:
+                              if re.search(r'(?i)secret|credential|token|password|authorization|https?://|::',line):
+                                  continue
+                              print('context: ' + line[:320])
+                          errors.append(s)
+                          break
               if errors:
                   for error in list(dict.fromkeys(errors))[:6]:
                       msg = error[:480].replace('%','%25').replace('::',': :')
