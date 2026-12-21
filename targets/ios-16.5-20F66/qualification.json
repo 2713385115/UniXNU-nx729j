@@ -86,6 +86,8 @@
     },
     "page_size": 4096,
     "timer_hz": 19200000,
+    "crypto_provider": "source",
+    "original_aes_binding": false,
     "planned_patch_count": 12,
     "full_patch_series": false
   },

@@ -6,7 +6,7 @@ import struct
 import sys
 from pathlib import Path
 
-from verify import CONFIG, HERE, Q, git, need, stage_probe
+from verify import CONFIG, HERE, Q, git, need, stage_probe, check_native
 
 OS = 'ios-16.5-20F66'
 
@@ -20,9 +20,9 @@ def check_plan(u, board, soc):
     ctx = cli.Context(cli.parser().parse_args(options))
     modules = feeds.resolve(ctx)
     pins = json.loads((HERE.parents[1] / 'docs/pins.json').read_bytes())['modules']
-    selected = {m.name: m.path for m in modules.values() if m.kind in ('driver','kit')}
+    selected = {s['id']: modules[s['kind'],s['id']].path for s in ctx.component_specs}
     selected['sm8550'] = ctx.soc.path
-    need(set(selected) == set(pins), 'unexpected component selection')
+    need(set(selected) == set(pins)-{'SoftwareAES'}, 'unexpected component selection')
     for name, path in selected.items():
         need(path and git(path,'rev-parse','HEAD').decode().strip()==pins[name], name+' revision')
     report = json.loads((HERE/'qualification.json').read_bytes())
@@ -41,6 +41,7 @@ def check_plan(u, board, soc):
         need(flags['XNU_'+name]=='1', name)
     for name in ('NATIVE_UFS','NATIVE_ADRENO','OWNER_DATA_MOUNT','ARM64_16K_PAGES'):
         need(flags['XNU_'+name]=='0', name)
+    check_native(ctx.board,flags)
     kernel.archive_plan(ctx)
     print('NX729J / SM8550 / iPhone10,6 / iOS 16.5 (20F66) / arm64 /',env['UNIXNU_XNU_TAG'])
     print('Native only;',len(planned),'platform patches. No IPSW, payload or boot image.')

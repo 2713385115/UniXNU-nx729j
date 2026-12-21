@@ -46,12 +46,24 @@ def stage_probe(root,probe):
     # Exclude legacy payload, package and root volume identifiers from the OS probe.
     text=(device/'board.toml').read_text().split('[payload]')[0]
     text=text.replace('ipados-17.7.11-21H461',name).replace('os:configs/ipados.config','os:configs/ios.config')
+    text=text.replace('    "SoftwareAES",\n','')
+    need('SoftwareAES' not in text,'unexpected optional kext dependency')
     text,n=re.subn(r'patch_series = \[.*?\]', 'patch_series = ["os:patches/xnu/series"]',text,flags=re.S)
     need(n==1 and '21H461' not in text,'legacy OS selection')
     chip=tomllib.loads((device/'board.toml').read_text(encoding='utf-8'))['payload']['adt']['chip_id']
     need(chip=='207','SM8550 chip ID')
     text+='\n[payload.adt]\nchip_id = "'+chip+'"\n'
     (probe/'board.toml').write_text(text,encoding='utf-8')
+
+
+def check_native(board,flags):
+    need(flags['XNU_SOURCE_CORECRYPTO14']=='1' and flags['XNU_CRYPTO_BOOTSTRAP']=='source',
+         'expected source crypto provider')
+    need(flags['XNU_NATIVE_AES']=='0' and flags['XNU_NATIVE_VIRTIO_BLOCK']=='0' and
+         flags['XNU_NATIVE_RAM_BLOCK']=='0','original storage prelink required')
+    need('SoftwareAES' not in board['components']['include'] and
+         not any('aes' in x.lower() for x in board['kernel']['archives']),'unexpected AES binding')
+    need('build-corecrypto-14.py' in board['kernel']['archives'],'missing source archive')
 
 
 def resolve_board(u,soc):
@@ -92,13 +104,14 @@ def resolve_board(u,soc):
                 'DRIVERKIT_TAG':'xnu-8796.121.2','TRUSTCACHE_TAG':'xnu-8796.121.2'}
         for key,value in expect.items():
             need(env['UNIXNU_'+key]==value,'build variable '+key)
+        check_native(ctx.board,flags)
         need(config.active_page_size(ctx)==4096,'page size')
         for key in ('ARMCPU','ARM_DT_PLATFORM','NATIVE_ARCH_TIMER'):
             need(flags['XNU_'+key]=='1',key)
         for key in ('NATIVE_ADRENO','NATIVE_UFS','OWNER_DATA_MOUNT'):
             need(flags['XNU_'+key]=='0',key)
         return ctx.board,dict(name=name,source_environment=expect,page_size=4096,
-                              timer_hz=19200000,planned_patch_count=len(order),full_patch_series=False)
+                              timer_hz=19200000,crypto_provider="source",original_aes_binding=False,planned_patch_count=len(order),full_patch_series=False)
 
 
 def arm64_slice(blob):

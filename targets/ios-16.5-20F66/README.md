@@ -55,3 +55,12 @@ python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board pr
 工具链、组件和固定版本见工作流。check 对照主机报告检查 12 项有序补丁和源码版本；
 output 检查 ARM64 原生 Mach-O、实际 XNU 提交和摘要。云端不取 IPSW，不上传二进制。
 本次只验证原生编译边界；即使通过也不等同于系统启动。qualification.json 始终只记录本地主机检查。
+
+### 20F66 首轮结果与本地变更
+
+[50776297782](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50776297782) 对应 d999846。
+Xcode 和配置校验通过，编译依赖时出现 arm64-apple-ios16.5，kernel-bootstrap 终止于
+NativeAES currently requires the qualified original AES/crypto prelink closure。
+本试编译不引入原厂 kext，不能使用依赖其预链接的 SoftwareAES 服务。仅对临时目标排除该服务及其绑定，
+显式保留源码提供方，并验证实际组件列表、配置和归档；不更改原有 17 目标和上游的依赖检查。
+在本地以旧、新选项运行上游对应的 shell 判断，分别得到退出码 1、0。仅此项已复测，未重新云编译。
