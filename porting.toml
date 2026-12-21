@@ -187,3 +187,17 @@ completion = ["新构建与启动观测可关联"]
 limits = ["没有新真机日志"]
 next_action = ["建立不占用 Android 数据区的日志通路"]
 evidence = [{ kind = "source", reference = "docs/host.json", result = "旧结果已剥离，避免与新分支混淆" }]
+
+[[area]]
+id = "ios165-inputs"
+status = "implemented"
+components = []
+paths = ["targets/ios-16.5-20F66/**"]
+inputs = ["20F66 D74AP BuildManifest、设备树与 KernelCache，NX729J hardware.dtb，公开 XNU 8796.121.2 候选"]
+configuration = ["独立的输入模板，不激活为当前 OS profile；Android 报告 paca / pacg，不视为 XNU EL1 实测。"]
+procedure = ["按 targets/ios-16.5-20F66/README.md 执行 verify.py。"]
+findings = ["原厂 8796.122.4~1 不等于候选标签；4/10 个抽样补丁可直接应用，另适配 .unstripped 归档目标。"]
+completion = ["建立独立的 OS 配置、归档和兼容性测试，另记编译、预链接与设备证据。"]
+limits = ["当前仅作主机输入与补丁验证。没有官方 NX729J arm64e 支持或 EL1 运行记录。"]
+next_action = ["核对 8796 CPU、时钟、编译配方和驱动接口。"]
+evidence = [{ kind = "source", reference = "targets/ios-16.5-20F66/qualification.json", result = "实际内核版本与补丁子集检查结果，不是启动测试。" }]

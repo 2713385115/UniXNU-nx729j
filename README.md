@@ -1,3 +1,10 @@
+## 当前分支：iOS 16.5 20F66 / iPhone15,3（只做输入与构建适配验证）
+
+见 [20F66 说明](targets/ios-16.5-20F66/README.md) 和 [验证报告](targets/ios-16.5-20F66/qualification.json)。
+以下 21H461 内容是原验证基线，不代表已经切换或编译了 20F66。
+
+---
+
 # RedMagic 8 Pro+ · NX729J / SM8550
 
 16+512 机型的 UniXNU schema 2 重建版，先验证 iPadOS 17.7.11 / 21H461、XNU 10063.141.1、4 KiB 页。

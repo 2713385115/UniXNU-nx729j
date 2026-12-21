@@ -1,0 +1,40 @@
+{
+  "product": "iPhone15,3",
+  "build": "20F66",
+  "banner": "Darwin Kernel Version 22.5.0: Mon Apr 24 21:09:28 PDT 2023; root:xnu-8796.122.4~1/RELEASE_ARM64_T8120",
+  "kernelcache_sha256": "4674d4e605cc62b1e292633073a3c1d41c7d804dcc22b5c495a683c265d1fa01",
+  "kernel_bytes": 56819712,
+  "im4p_sha384": "8c48b9d5d350c14ce00bce62773a8803e0ea8d0879cb45bacb7350ddb18d9b4a2aa7394d4d0aed170414a04a57145bc6",
+  "arch": "arm64e",
+  "full_ipsw_verified": false,
+  "apple_dt_digest_ok": true,
+  "fixture_adt_bytes": 12736,
+  "cpu_count": 8,
+  "gic_verified": true,
+  "firmware_tree_replaced": false,
+  "device_verified": false,
+  "public_xnu_candidate": "8796.121.2",
+  "source_matches_shipped_version": false,
+  "independently_applicable": {
+    "bcm2837-machine-config": false,
+    "local-availability": true,
+    "cxx-flag-dependencies": true,
+    "external-archive-dependencies": false,
+    "apple-only-cpu-tunables": false,
+    "non-apple-cache-monitor": false,
+    "native-4k-bootstrap-capacity": true,
+    "native-dt-panic-region": true,
+    "no-apple-cpu-counters": false,
+    "arm64-aff2-mpidr-and-16cpus": false
+  },
+  "ordered_apply_only": [
+    "local-availability",
+    "cxx-flag-dependencies",
+    "external-archive-dependencies-8796",
+    "native-4k-bootstrap-capacity",
+    "native-dt-panic-region"
+  ],
+  "truncation_tests": 2,
+  "compiled": false,
+  "device_boot_tested": false
+}

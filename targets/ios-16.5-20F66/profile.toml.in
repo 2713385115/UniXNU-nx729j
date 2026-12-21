@@ -1,0 +1,41 @@
+# Source-qualification only. Not installed in profiles/os; no release recipe.
+[os]
+name = "ios-16.5-20F66"
+arch = "arm64e"
+darwin = "22.5.0"
+# Public source candidate, NOT the shipped XNU revision.
+xnu_version = "8796.121.2"
+xnu_revision = "c54f35ca767986246321eb901baf8f5ff7923f6a"
+ios_version = "16.5"
+
+[ipsw]
+product = "iPhone15,3"
+version = "16.5"
+build = "20F66"
+device_class = "d74ap"
+chip_id = 0x8120
+board_id = 0x0e
+url = "https://updates.cdn-apple.com/2023SpringFCS/fullrestores/032-85649/B60EDD9A-281A-4BD8-8EF6-F9F37812D217/iPhone15,3_16.5_20F66_Restore.ipsw"
+fetch = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache"]
+
+[kernel.prelink]
+kernel = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped"
+kernelcache_sha256 = "4674d4e605cc62b1e292633073a3c1d41c7d804dcc22b5c495a683c265d1fa01"
+
+[qualification]
+unixnu_revision = "733ec93c4b6e41e9b08eef71c7062a9f4758418f"
+build_manifest_sha256 = "bb4bb309dd2df43134c55af7702d03d6d43a0aea5239228ee1e258d26a9ecb63"
+shipped_kernel = "8796.122.4~1/RELEASE_ARM64_T8120"
+kernel_member = "kernelcache.release.iphone15"
+device_tree_member = "Firmware/all_flash/DeviceTree.d74ap.im4p"
+os_member = "096-04007-076.dmg"
+
+[adt.root.string]
+model = "iPhone15,3"
+target-type = "D74"
+compatible = "D74AP"
+
+[adt.product.string]
+product-name = "iPhone 14 Pro Max"
+product-description = "iPhone 14 Pro Max"
+compatible-device-fallback = "iPhone14,3"
