@@ -1,7 +1,7 @@
 ## 当前分支：iOS 16.5 20F66 / iPhone X（iPhone10,6 / D221AP）（只做输入与构建适配验证）
 
 见 [20F66 说明](targets/ios-16.5-20F66/README.md) 和 [验证报告](targets/ios-16.5-20F66/qualification.json)。
-20F66 通过临时配置解析和 12 项平台补丁检查，未编译或启动。云端试编译使用 [ios165.yml](.github/workflows/ios165.yml)。以下 21H461 内容和 package.yml 仅作旧基线，不用于 16.5。
+20F66 通过临时配置解析和 12 项平台补丁检查，首轮在 NativeAES 依赖检查停止，尚无启动结果。云端试编译使用 [ios165.yml](.github/workflows/ios165.yml)。以下 21H461 内容和 package.yml 仅作旧基线，不用于 16.5。
 
 ---
 

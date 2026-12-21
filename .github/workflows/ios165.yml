@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   native:
-    if: github.event.created && github.repository == '2713385115/UniXNU-nx729j'
+    if: github.event.before == 'd999846a5a44de5bbe72689524a9d5edb15895f3' && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     runs-on: macos-26
     timeout-minutes: 240
     env:

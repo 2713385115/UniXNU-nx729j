@@ -41,7 +41,7 @@ python3 targets/ios-16.5-20F66/verify.py \
 
 ## 原生内核云编译
 
-仅创建 port/nx729j-iphone-x-20f66 分支的 push 事件启动 ios165.yml 的 macos-26 编译作业。
+首轮在创建 port/nx729j-iphone-x-20f66 时运行。本次仅限该分支从 d999846 更新的首次运行，后续推送不自动编译。
 使用全新、可丢弃的 UniXNU 检出和单独的 probe 目录，禁止覆盖现存 OS 配置。步骤如下：
 
 ~~~sh
