@@ -103,7 +103,11 @@ jobs:
           from pathlib import Path
           import re
           logs = Path('UniXNU/out/nx729j/ios-16.5-20F66/nx729j/logs')
-          for f in sorted(logs.glob('*.log'), key=lambda p: p.stat().st_mtime, reverse=True):
+          # build-libpthread-kernel.py prints only the final 4500 characters.
+          pthread = logs.parent / 'tree/build/libpthread-kernel'
+          sources = [pthread / (name + '.log') for name in
+                     ('kern_init', 'kern_support', 'kern_synch', 'source_pthread_bootstrap')]
+          for f in [p for p in sources if p.is_file()] + sorted(logs.glob('*.log'), key=lambda p: p.stat().st_mtime, reverse=True):
               lines = f.read_text(errors='replace').splitlines()
               diagnostic = re.compile(r'(?i)(?:(?<!\S)[^\s:]+:\d+(?::\d+)?:\s*(?:fatal )?error:|^(?:clang(?:\+\+)?|ld): (?:fatal )?error:|^Undefined symbols|No rule to make target)')
               errors = []
@@ -111,7 +115,9 @@ jobs:
                   if not ('error:' in s or 'Undefined symbols' in s or 'No rule to make target' in s):
                       continue
                   if m := diagnostic.search(s):
-                      errors.append(s[m.start():])
+                      msg = s[m.start():]
+                      if not re.search(r'(?i)secret|credential|token|password|authorization|https?://',msg):
+                          errors.append(msg)
               if not errors:
                   for i,s in enumerate(lines):
                       if re.match(r'^make(?:\[\d+\])?: \*\*\* ',s):

@@ -31,9 +31,9 @@ python3 targets/ios-16.5-20F66/verify.py \
   19.2 MHz、PSCI SMC 和 GICv3。系统标识及显示资源属性逐项比对 Apple DT；未复制 Apple MMIO。
 - 固件报告 Darwin 22.5.0 / XNU 8796.122.4~1，公开源码 [8796.121.2](https://github.com/apple-oss-distributions/xnu/tree/xnu-8796.121.2)
   不是同版。DriverKit 和 TrustCache 头文件来源显式指向候选版本，不沿用 17 的默认值。
-- series 是按上游顺序选出的 13 项构建和平台补丁，不是完整系统补丁。10 项直接应用。3 项按 8796
+- series 是按上游顺序选出的 14 项构建和平台补丁，不是完整系统补丁。11 项直接应用。3 项按 8796
   调整：隔离 Apple 专属启动调优；外部归档改为依赖 .unstripped；按 8796 实际文件选择 ARM 汇编、
-  pmap 和 AMCC，避免选择不存在的 arm64/kpc.c。13 项均在临时源码副本顺序应用。
+  pmap 和 AMCC，避免选择不存在的 arm64/kpc.c。14 项均在临时源码副本顺序应用。
 - 仅静态核对 ml_processor_info 的 7 个字段、注册参数数量和 idle 回调。上一轮 21H461 链接报错的
   4 个外部符号来自 ArmCpu::psciIdleEnter，不能仅凭 weak_import 声明认定能链接。
   下一步需在 macOS 独立编译 8796 和最小驱动，验证可选依赖，再检查其余补丁、预链接组件和系统卷。
@@ -52,7 +52,7 @@ python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -
 python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe
 ~~~
 
-工具链、组件和固定版本见工作流。check 对照主机报告检查 18 项有序补丁和源码版本；
+工具链、组件和固定版本见工作流。check 对照主机报告检查 19 项有序补丁和源码版本；
 output 检查 ARM64 原生 Mach-O、实际 XNU 提交和摘要。云端不取 IPSW，不上传二进制。
 本次只验证原生编译边界；即使通过也不等同于系统启动。qualification.json 始终只记录本地主机检查。
 
@@ -133,4 +133,12 @@ task.h 的声明与 task.c 的释放路径已有 #if KPC，创建时的赋值缺
 在 osfmk/arm/pmap/pmap.c:87 报 arm64/ppl/sart.h file not found。
 按上游 ARM64 series 顺序，在 non-apple-cache-monitor 与 non-apple-pmap-field 之间
 加入 non-apple-iommu-bootstrap。检查 SART 与 UAT 各自的头文件和初始化调用使用同一条件。
-现在共 13 项平台补丁及 5 项移植补丁。上文序号按历史提交记录。未变更 SM8550 硬件配置。
+当时共 13 项平台补丁及 5 项移植补丁。上文序号按历史提交记录。未变更 SM8550 硬件配置。
+
+### 第十二轮：libpthread 编译诊断
+
+[50817389579](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50817389579)
+已进入组件编译，执行到 archive-05-build-libpthread-kernel，在 kern_support.c 报告 22 条警告和 1 个错误。
+上游脚本只向外层日志打印最后 4500 个字符，错误正文不可见。下轮从临时树内对应的逐文件日志
+提取首批编译诊断，不上传原始日志。另行加入脚本后续所需的 source-pthread-bootstrap 补丁，
+核验注册源文件存在；这不代表已修复 kern_support.c 或已完成链接。

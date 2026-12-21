@@ -5,7 +5,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CONFIG = tomllib.loads((HERE/'profile.toml.in').read_text(encoding='utf-8'))
 Q = CONFIG['qualification']
-SAMPLE = ['apple-only-cpu-tunables', 'architectural-timer-entry', 'armvirt-platform-personality', 'cxx-flag-dependencies', 'external-archive-dependencies', 'kernel-sdk-root', 'local-availability', 'native-4k-bootstrap-capacity', 'native-dt-panic-region', 'non-apple-cache-monitor', 'non-apple-iommu-bootstrap', 'non-apple-pmap-field', 'source-machine-layer']
+SAMPLE = ['apple-only-cpu-tunables', 'architectural-timer-entry', 'armvirt-platform-personality', 'cxx-flag-dependencies', 'external-archive-dependencies', 'kernel-sdk-root', 'local-availability', 'native-4k-bootstrap-capacity', 'native-dt-panic-region', 'non-apple-cache-monitor', 'non-apple-iommu-bootstrap', 'non-apple-pmap-field', 'source-machine-layer', 'source-pthread-bootstrap']
 CLANG_PATCH = HERE/'xcode26-auto-init-8796.patch'
 UIO_PATCH = HERE/'xcode26-uio-stackbuf-8796.patch'
 RPC_PATCH = HERE/'xcode26-iig-iorpc-8796.patch'
@@ -403,6 +403,10 @@ def check_patches(u,x):
              rules.count(' -MJ $@.json ')==3 and rules.replace(' -MJ $@.json','')==pristine,
              'expect one compile record per assembly, C and C++ object')
         group.append(RECORD_PATCH.stem)
+        pthread=(root/'bsd/kern/source_pthread_bootstrap.c').read_text()
+        need('pthread_start(&info, NULL)' in pthread and
+             'STARTUP(EARLY_BOOT, STARTUP_RANK_SECOND, source_pthread_bootstrap);' in pthread,
+             'missing source pthread registration unit')
         pmap=(root/'osfmk/arm/pmap/pmap.c').read_text()
         for unit,flag in [('sart','XNU_MONITOR_ANS2_SART'),('uat','XNU_MONITOR_UAT_PPL')]:
             for line in (f'#include <arm64/ppl/{unit}.h>',f'\t{unit}_bootstrap();'):
