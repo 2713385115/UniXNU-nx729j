@@ -41,7 +41,7 @@ python3 targets/ios-16.5-20F66/verify.py \
 
 ## 原生内核云编译
 
-首轮在创建 port/nx729j-iphone-x-20f66 时运行。本次仅限该分支从 d999846 更新的首次运行，后续推送不自动编译。
+首轮在创建 port/nx729j-iphone-x-20f66 时运行。第二轮仅限该分支从 d999846 更新的首次运行，后续推送不自动编译。
 使用全新、可丢弃的 UniXNU 检出和单独的 probe 目录，禁止覆盖现存 OS 配置。步骤如下：
 
 ~~~sh
@@ -52,7 +52,7 @@ python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink
 python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe
 ~~~
 
-工具链、组件和固定版本见工作流。check 对照主机报告检查 12 项有序补丁和源码版本；
+工具链、组件和固定版本见工作流。check 对照主机报告检查 13 项有序补丁和源码版本；
 output 检查 ARM64 原生 Mach-O、实际 XNU 提交和摘要。云端不取 IPSW，不上传二进制。
 本次只验证原生编译边界；即使通过也不等同于系统启动。qualification.json 始终只记录本地主机检查。
 
@@ -64,3 +64,10 @@ NativeAES currently requires the qualified original AES/crypto prelink closure�
 本试编译不引入原厂 kext，不能使用依赖其预链接的 SoftwareAES 服务。仅对临时目标排除该服务及其绑定，
 显式保留源码提供方，并验证实际组件列表、配置和归档；不更改原有 17 目标和上游的依赖检查。
 在本地以旧、新选项运行上游对应的 shell 判断，分别得到退出码 1、0。仅此项已复测，未重新云编译。
+
+### 第二轮编译与待验证修订
+
+[50777554036](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50777554036) 使用 97200fb。
+原生 XNU 编译通过第一轮的依赖检查，随后在 kernel-bootstrap.log 报 Clang 不识别旧版零初始化确认开关。
+本地在 12 项平台补丁后追加 xcode26-auto-init-8796.patch，仅删除 makedefs/MakeInc.def 的旧确认开关。
+主机验证逐字节核对其余内容未变，特别是 -ftrivial-auto-var-init=zero 仍在。未进行修订后的云编译。

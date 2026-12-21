@@ -53,8 +53,10 @@
     "native-dt-panic-region",
     "non-apple-cache-monitor",
     "non-apple-pmap-field",
-    "source-machine-layer-8796"
+    "source-machine-layer-8796",
+    "xcode26-auto-init-8796"
   ],
+  "zero_init_preserved": true,
   "cpu_fields": [
     "cluster_id",
     "cluster_type",
@@ -88,7 +90,7 @@
     "timer_hz": 19200000,
     "crypto_provider": "source",
     "original_aes_binding": false,
-    "planned_patch_count": 12,
+    "planned_patch_count": 13,
     "full_patch_series": false
   },
   "fat_negative_tests": 9,
