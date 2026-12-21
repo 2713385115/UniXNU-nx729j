@@ -57,11 +57,18 @@
     "xcode26-auto-init-8796",
     "xcode26-uio-stackbuf-8796",
     "xcode26-iig-iorpc-8796",
-    "kperf-without-kpc-8796"
+    "kperf-without-kpc-8796",
+    "compile-records-8796"
   ],
   "zero_init_preserved": true,
+  "compile_record_rules": [
+    "S_RULE_1A",
+    "C_RULE_1A",
+    "P_RULE_1A"
+  ],
   "kperf": true,
   "kpc": false,
+  "task_kpc_init_guarded": true,
   "iorpc_native_only": true,
   "prelinked_abi_verified": false,
   "cpu_fields": [
@@ -97,7 +104,7 @@
     "timer_hz": 19200000,
     "crypto_provider": "source",
     "original_aes_binding": false,
-    "planned_patch_count": 16,
+    "planned_patch_count": 17,
     "full_patch_series": false
   },
   "fat_negative_tests": 9,

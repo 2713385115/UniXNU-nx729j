@@ -52,7 +52,7 @@ python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -
 python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe
 ~~~
 
-工具链、组件和固定版本见工作流。check 对照主机报告检查 16 项有序补丁和源码版本；
+工具链、组件和固定版本见工作流。check 对照主机报告检查 17 项有序补丁和源码版本；
 output 检查 ARM64 原生 Mach-O、实际 XNU 提交和摘要。云端不取 IPSW，不上传二进制。
 本次只验证原生编译边界；即使通过也不等同于系统启动。qualification.json 始终只记录本地主机检查。
 
@@ -107,3 +107,22 @@ Xcode 26 生成的 OSObject.iig.cpp 引用 8796 没有的 IORPC::kernelContent�
 50792853898 已进入内核 bootstrap 并应用全部 16 项试编译补丁。日志只保留了等待子任务和
 make Error 2，无法确认此前 KPC 报错是否已解决。下一轮使用 -j 1，优先提取带位置的错误，
 缺失时只输出首个 make 失败前的有限上下文。保持内核、驱动和 SDK 选择不变。
+
+### 初次构建所需的编译记录
+
+[UniXNU 构建指南](https://unixnu.com/zh/building) 和固定版本的
+[kernel.py](https://github.com/UniXNU/UniXNU/blob/733ec93c4b6e41e9b08eef71c7062a9f4758418f/scripts/unixnu/kernel.py#L284-L302)
+要求 startup.o.json；bootstrap 非零退出时还需 link.filelist 和 kern/clock.h。
+参考 [Apollo 的 20F66 记录](https://unixnu.com/zh/devices/apollo#packaging-findings)
+及其 [编译规则](https://github.com/Pistachio-Project/UniXNU-apollo/blob/a7efc0c292d341772ee8d30072ce11b3fe2dafb4/os-profiles/ios-16.5-20F66/patches/xnu-8796/compile-records.patch)，
+第 17 项在 8796 的汇编、C、C++ 规则中增加 -MJ $@.json，用当前目标名产生逐对象编译记录。
+原有 .d 依赖不变。不采用 Apollo 的 SM8250 配置、iPhone10,3 身份或分区参数。
+本地只核对规则和应用顺序，未证明它是第九轮首个错误；第十轮仍运行原 16 项补丁。
+
+### 第十轮：task.c 的 KPC 初始化
+
+[50801959653](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50801959653)
+在 osfmk/kern/task.c:1513 报 no member named 't_kpc' in 'struct task'。
+task.h 的声明与 task.c 的释放路径已有 #if KPC，创建时的赋值缺少同一条件。
+更新第 16 项，仅为这行初始化补上条件，不新增字段。不改变普通 KPERF 或任务布局。
+云端拆分 Xcode、Homebrew 和 Python 步骤，复用已有工具，避免每次升级编译 CMake。
