@@ -18,6 +18,7 @@ JIT_HEADER = 'bsd/sys/pthread_shims.h'
 JIT_SOURCE = 'bsd/pthread/pthread_shims.c'
 FLAGS_PATCH = HERE/'cflags-extra-8796.patch'
 LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,RPC_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH,FLAGS_PATCH)
+SPARSE = 'xnu-10063.141.1-sparse-index.patch'
 RECORD_RULE = 'makedefs/MakeInc.rule'
 KPC_FILES = ('osfmk/kperf/kperf_kpc.h','osfmk/kperf/kperf_kpc.c','osfmk/kperf/action.c',
              'osfmk/arm64/pcb.c','osfmk/kern/sched_prim.c')
@@ -34,7 +35,7 @@ def git(repo, *args):
 
 
 def stage_probe(root,probe):
-    """Stage a native kernel trial only in a fresh, disposable checkout."""
+    """Stage a static prelink trial only in a fresh, disposable checkout."""
     import shutil
     device=HERE.parents[1]
     name=CONFIG['os']['name']
@@ -57,6 +58,7 @@ def stage_probe(root,probe):
     defconfig='nx729j_defconfig'
     for folder in ('dts','package'):
         shutil.copytree(device/folder,probe/folder)
+    shutil.copyfile(HERE/'prelink20.py',probe/'package/prelink20.py')
     shutil.copyfile(device/'unixnu.lock',probe/'unixnu.lock')
     for rel in ('feeds.toml','configs/'+defconfig):
         shutil.copyfile(device/rel,probe/rel)
@@ -74,8 +76,12 @@ def stage_probe(root,probe):
 
 
 def check_native(board,flags):
-    need(flags['XNU_SOURCE_CORECRYPTO14']=='1' and flags['XNU_CRYPTO_BOOTSTRAP']=='source',
-         'expected source crypto provider')
+    need(flags['XNU_SOURCE_CORECRYPTO14']=='1' and flags['XNU_CRYPTO_BOOTSTRAP']=='prelinked',
+         'expected prelinked provider startup')
+    spec=board['kernel']['prelink']
+    need(spec==CONFIG['kernel']['prelink'] and spec['slide']=='-0x1000000' and
+         spec['tool']=='kits/nx729j/prelink20.py' and len(set(spec['roots']))==30,
+         'incorrect static prelink selection')
     need(flags['XNU_NATIVE_AES']=='0' and flags['XNU_NATIVE_VIRTIO_BLOCK']=='0' and
          flags['XNU_NATIVE_RAM_BLOCK']=='0','original storage prelink required')
     need('SoftwareAES' not in board['components']['include'] and
@@ -110,8 +116,9 @@ def resolve_board(u,soc):
             cli.cmd_defconfig(ctx)
             flags=kernel.xnu_env(ctx)
             env=kernel.version_env({},ctx)
-            order=[p.stem for p in patches.plan(ctx,{})]
-            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES],'patches.plan order')
+            kit=feeds.Module('kit','XnuPrelink',u/'kits/XnuPrelink')
+            order=[p.stem for p in patches.plan(ctx,{('kit',kit.name):kit})]
+            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem],'patches.plan order')
             sources,_=feeds.read_sources(ctx)
         need(ctx.board['board']['os_profile']==name and ctx.board['soc']['name']=='sm8550','profile selection')
         need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','OS identity')
@@ -128,7 +135,7 @@ def resolve_board(u,soc):
         for key in ('NATIVE_ADRENO','NATIVE_UFS','OWNER_DATA_MOUNT'):
             need(flags['XNU_'+key]=='0',key)
         return ctx.board,dict(name=name,source_environment=expect,page_size=4096,
-                              timer_hz=19200000,crypto_provider="source",original_aes_binding=False,planned_patch_count=len(order),full_patch_series=False)
+                              timer_hz=19200000,crypto_provider="prelinked",original_aes_binding=False,planned_patch_count=len(order),full_patch_series=False)
 
 
 def arm64_slice(blob):
@@ -182,23 +189,13 @@ def prelink_metadata(raw):
     need(len(entries)==len(versions),'Duplicate bundle')
     required = ['com.apple.filesystems.apfs','com.apple.driver.AppleARMPlatform'] + [
         'com.apple.iokit.'+k for k in ('IOHIDFamily','IOSurface','IOStorageFamily','IOGPUFamily','IOMobileGraphicsFamily')]
-    # Read-only comparison with Apollo's 20F66 Libm data identity. Do not
-    # alter the prelink catalogue or infer that the module is loadable.
-    from emit_prelink import MATH_LITERAL_POOLS
-    libm, = [e for e in entries if e['CFBundleIdentifier']=='com.apple.kec.Libm']
-    offset=backed_offset(segments,libm['_PrelinkExecutableLoadAddr'],32,len(raw))
-    text, = [s for s in macho(raw,offset)['segments'] if s['name']=='__TEXT_EXEC']
-    start,end=0x1054,0x1520
-    need(text['filesize']>=end,'short Libm text')
-    pos=backed_offset(segments,text['va'],text['filesize'],len(raw))
-    pool=raw[pos+start:pos+end]
-    digest=hashlib.sha256(pool).hexdigest()
-    need(digest=='73df5b757c53532583e3686b7d93df11ec1f5dd8c201d05502654a7812cc385f',
-         '20F66 Libm literal pool identity differs from Apollo')
-    listed=any(size==len(pool) and sha==digest and pool.startswith(bytes.fromhex(prefix))
-               for prefix,size,sha in MATH_LITERAL_POOLS)
+    from prelink20 import inventory
+    inv=inventory(raw,CONFIG['kernel']['prelink']['roots'])
+    need(inv['pc_relative']==235530 and len(inv['components'])==30 and len(inv['interfaces'])==7,
+         'unexpected 20F66 input inventory')
     return dict(prelink_entries=len(entries),bundles={k:versions[k] for k in required},prelinked=False,
-                libm_pool=dict(offset=start,size=len(pool),sha256=digest,in_pinned_catalogue=listed))
+                prelink_inventory=inv)
+
 
 
 def verify_cache(manifest, im4p):
@@ -358,9 +355,12 @@ def check_patches(u,x):
                 for line in series if Path(line).stem in SAMPLE}
     need(list(upstream)==SAMPLE,'Unexpected patch order')
     files = {'osfmk/kern/task.c','osfmk/kern/task.h',RECORD_RULE,JIT_HEADER,JIT_SOURCE,*KPC_FILES,*RPC_HEADERS,RPC_SERVER,'bsd/sys/uio_internal.h','makedefs/MakeInc.def','config/MASTER.arm64.bcm2837','pexpert/pexpert/arm64/BCM2837.h'}
-    for patch in upstream.values():
+    kit=u/'kits/XnuPrelink'
+    sparse=kit/'patches'/SPARSE
+    for patch in [*upstream.values(),sparse]:
         data = patch.read_bytes().replace(b'\r\n',b'\n')
-        need(data == git(u,'show','HEAD:'+patch.relative_to(u).as_posix()), 'Not pristine: '+patch.name)
+        base_repo=kit if patch==sparse else u
+        need(data == git(base_repo,'show','HEAD:'+patch.relative_to(base_repo).as_posix()), 'Not pristine: '+patch.name)
         files.update(re.findall(r'^(?:--- a/|\+\+\+ b/)([^\s]+)',data.decode(),re.M))
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -414,6 +414,11 @@ def check_patches(u,x):
             need(new.count(field)==1 and new.replace(field,'')==original,'non-kernel IORPC change')
             need('replySize;\n'+field+'};' in new,'unexpected IORPC layout')
         need(headers[0].read_bytes()==headers[1].read_bytes(),'DriverKit/IOKit mismatch')
+        prefix=' '.join(originals[0].split('struct IORPC {',1)[1].split('};',1)[0].split())
+        need(prefix=='IORPCMessageMach * message; IORPCMessageMach * reply; uint32_t sendSize; uint32_t replySize;',
+             'unexpected original IORPC layout')
+        need('const IORPC rpc' in originals[0],'review IORPC dispatch convention')
+
         new=(root/RPC_SERVER).read_text()
         need(new.count('.kernelContent = message')==2 and
              new.replace(', .kernelContent = message','').replace('\trpc.kernelContent = message;\n','')==server,
@@ -494,6 +499,15 @@ def check_patches(u,x):
             command=next(line for line in rules.splitlines() if line.startswith(rule))
             need(command.index('${CFLAGS}')<command.index('${$@_CFLAGS_ADD}'),'object flags must come last')
         group.append(FLAGS_PATCH.stem)
+        # Use Git LF bytes on Windows just like the clean macOS kit checkout.
+        sparse=root/SPARSE
+        sparse.write_bytes(git(kit,'show','HEAD:patches/'+SPARSE))
+        need(apply(sparse,True) and apply(sparse,False),'XnuPrelink sparse index')
+        kalloc=(root/'osfmk/kern/kalloc.c').read_text()
+        need('kalloc_sparse_prelink_index_version = 1;' in kalloc and
+             'invalid sparse prelink index' in kalloc and 'malformed sparse component header' in kalloc,
+             'sparse index validation missing')
+        group.append(sparse.stem)
         provider=(root/'osfmk/prng/prng_random.c').read_text()
         need(provider.count('STARTUP(EARLY_BOOT, STARTUP_RANK_FIRST, source_corecrypto14_bootstrap);')==1
              and 'source_corecrypto14_status = corecrypto_kext_start(&info, NULL);' in provider
@@ -518,7 +532,7 @@ def check_patches(u,x):
              (root/'pexpert/pexpert/arm64/BCM2837.h').is_file(),'Missing prior BCM2837 support')
     return dict(public_xnu_candidate=CONFIG['os']['xnu_version'],source_matches_shipped_version=False,
                 independently_applicable=base,ordered_apply_only=group,zero_init_preserved=True,
-                cflags_extra_rule_checked=True,source_provider_registration_checked=True,pthread_jit_slot_checked=True,compile_record_rules=flagged,kperf=True,kpc=False,task_kpc_init_guarded=True,iorpc_native_only=True,prelinked_abi_verified=False)
+                cflags_extra_rule_checked=True,source_provider_registration_checked=True,pthread_jit_slot_checked=True,compile_record_rules=flagged,kperf=True,kpc=False,task_kpc_init_guarded=True,iorpc_arm64_sizes=dict(original=24,patched_kernel=32,nonkernel=24),prelinked_abi_verified=False)
 
 
 if __name__ == '__main__':

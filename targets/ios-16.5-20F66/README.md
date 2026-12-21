@@ -31,13 +31,13 @@ python3 targets/ios-16.5-20F66/verify.py \
   19.2 MHz、PSCI SMC 和 GICv3。系统标识及显示资源属性逐项比对 Apple DT；未复制 Apple MMIO。
 - 固件报告 Darwin 22.5.0 / XNU 8796.122.4~1，公开源码 [8796.121.2](https://github.com/apple-oss-distributions/xnu/tree/xnu-8796.121.2)
   不是同版。DriverKit 和 TrustCache 头文件来源显式指向候选版本，不沿用 17 的默认值。
-- series 共 22 项：15 项平台与上游构建补丁（其中 3 项对 8796 调整）及 7 项版本兼容补丁。
+- series 共 23 项：15 项平台与上游构建补丁（其中 3 项对 8796 调整）、7 项版本兼容补丁及 1 项稀疏索引补丁。
   ArmCpu 使用独立的临时组件副本，不计入 XNU 补丁数。
 - 主机核对 ml_processor_info 的 7 个字段、注册参数数量和 idle 回调；第十八轮完成最小组件组合的云端链接。
   这不包含板级深度休眠及依赖显示、GPU 的可选空闲掉电功能。
   当前未校验整个 IPSW、系统卷及设备启动。不得拿原 17 工作流或本报告作为 16.5 刷机依据。
 
-## 原生内核云编译
+## 云端构建与静态预链接
 
 首轮在创建 port/nx729j-iphone-x-20f66 时运行。从第三轮起，仅当本分支推送的最后一条提交消息以 `[build-20f66] ` 开头时才启动 macOS 作业。普通提交不启动编译。
 使用全新、可丢弃的 UniXNU 检出和单独的 probe 目录，禁止覆盖现存 OS 配置。步骤如下：
@@ -46,13 +46,16 @@ python3 targets/ios-16.5-20F66/verify.py \
 python3 device/targets/ios-16.5-20F66/cloud.py stage --unixnu UniXNU --board probe
 python3 UniXNU/unixnu defconfig nx729j_defconfig -D probe --os ios-16.5-20F66
 python3 device/targets/ios-16.5-20F66/cloud.py check --unixnu UniXNU --board probe
+python3 device/targets/ios-16.5-20F66/cloud.py cache --unixnu UniXNU --board probe
 python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
 python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe
+python3 UniXNU/unixnu build prelink -D probe --os ios-16.5-20F66 --kernelcache "$PWD/UniXNU/out/ipsw/20F66/kernelcache.decompressed"
+python3 device/targets/ios-16.5-20F66/cloud.py prelink --unixnu UniXNU --board probe
 ~~~
 
-工具链、组件和固定版本见工作流。check 对照主机报告检查 22 项有序补丁和源码版本；
-output 检查 ARM64 原生 Mach-O、实际 XNU 提交和摘要。云端不取 IPSW，不上传二进制。
-本次只验证原生编译边界；即使通过也不等同于系统启动。qualification.json 始终只记录本地主机检查。
+工具链和固定版本见工作流。云端从 Apple 官方 IPSW 分段读取 BuildManifest 与 KernelCache，
+不上传系统文件或镜像。check 对照主机报告检查 23 项有序补丁和源码版本，output 检查原生输入，
+prelink 检查静态候选。qualification.json 只记录本地主机检查。历史原生基线见提交 08d1c4c。
 
 ### 20F66 首轮结果与本地变更
 
@@ -209,3 +212,20 @@ Mach-O 格式和架构、源码提供者入口、实际 XNU 版本与摘要一�
 一致：__TEXT_EXEC 相对范围 [0x1054, 0x1520)，1228 字节。完整摘要见 qualification.json。
 固定版本 XnuPrelink c9082c97 尚未收录此项。本次仅检查输入，不修改目录或原始内核缓存；
 预链接仍需验证组件选择、内核侧 IORPC ABI 和常量区边界。未使用其它机型的硬件或分区配置。
+
+### 静态预链接试验（不用于设备启动）
+
+采用 [Apollo 的 20F66 组件选择](https://github.com/Pistachio-Project/UniXNU-apollo/blob/a7efc0c292d341772ee8d30072ce11b3fe2dafb4/os-profiles/ios-16.5-20F66/profile.toml)
+及其 Libm 数据身份，仅适用于相同的原始缓存摘要；保留 D221AP 和 NX729J 自身硬件参数。
+加入固定 XnuPrelink 组件的 sparse-index 补丁，使用 4096 字节页，slide 为 -0x1000000。
+遵循上游 prelinked 模式，由原始 corecrypto 组件负责启动，避免同时注册两个提供者；
+第十八轮的 source 模式保持在原提交。不替换自检，不允许缺失符号，不猜测早期安全初始化地址。
+
+prelink20.py 在当前进程核对 Libm 首尾指令、全段摘要、实际数据引用和直接分支，
+将唯一匹配的常量区交给上游清单。主机检查：30 个可执行组件、7 个接口、235530 个 PC 相对编码。
+本地用 Python LZFSE 和已验证的两个归档成员复测提取流程；变更边界、内容或加入直接分支的
+5 个负向用例均拒绝。产物检查要求可执行段不变、摘要匹配、运行状态仍为未验证。
+
+IORPC 仅完成静态字段核对：原始 arm64 结构长 24 字节，内核 IIG 适配增加指针后长 32 字节，
+非内核定义仍为 24 字节。OSDispatchMethod 按值传参，不能只看共同前缀就宣称兼容。
+未验证 20F66 原厂组件与此接口的实际交互；不提供启动镜像。

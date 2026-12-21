@@ -19,11 +19,57 @@
     "com.apple.iokit.IOMobileGraphicsFamily": "343.0.0"
   },
   "prelinked": false,
-  "libm_pool": {
-    "offset": 4180,
-    "size": 1228,
-    "sha256": "73df5b757c53532583e3686b7d93df11ec1f5dd8c201d05502654a7812cc385f",
-    "in_pinned_catalogue": false
+  "prelink_inventory": {
+    "roots": 30,
+    "components": [
+      "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+      "com.apple.driver.AppleARMPlatform",
+      "com.apple.driver.AppleARMWatchdogTimer",
+      "com.apple.driver.AppleAudioClockLibs",
+      "com.apple.driver.AppleEffaceableStorage",
+      "com.apple.driver.AppleIISController",
+      "com.apple.driver.AppleM2ScalerCSCDriver",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.driver.ApplePMGR",
+      "com.apple.driver.IODARTFamily",
+      "com.apple.filesystems.apfs",
+      "com.apple.iokit.CoreAnalyticsFamily",
+      "com.apple.iokit.IOAVFamily",
+      "com.apple.iokit.IOAudio2Family",
+      "com.apple.iokit.IOCECFamily",
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.iokit.IOGPUFamily",
+      "com.apple.iokit.IOHDCPFamily",
+      "com.apple.iokit.IOHIDFamily",
+      "com.apple.iokit.IOMobileGraphicsFamily",
+      "com.apple.iokit.IOReportFamily",
+      "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+      "com.apple.iokit.IOStorageFamily",
+      "com.apple.iokit.IOSurface",
+      "com.apple.kec.Libm",
+      "com.apple.kec.corecrypto",
+      "com.apple.kext.AppleMatch",
+      "com.apple.kext.CoreTrust",
+      "com.apple.security.AppleImage4",
+      "com.apple.security.sandbox"
+    ],
+    "interfaces": [
+      "com.apple.kpi.bsd",
+      "com.apple.kpi.dsep",
+      "com.apple.kpi.iokit",
+      "com.apple.kpi.libkern",
+      "com.apple.kpi.mach",
+      "com.apple.kpi.private",
+      "com.apple.kpi.unsupported"
+    ],
+    "pool": {
+      "offset": 4180,
+      "size": 1228,
+      "sha256": "73df5b757c53532583e3686b7d93df11ec1f5dd8c201d05502654a7812cc385f",
+      "references": 30,
+      "direct_branches": 0
+    },
+    "pc_relative": 235530
   },
   "apple_dt_digest_ok": true,
   "fixture_adt_bytes": 12972,
@@ -72,7 +118,8 @@
     "kperf-without-kpc-8796",
     "compile-records-8796",
     "pthread-jit-entitled-callback-8796",
-    "cflags-extra-8796"
+    "cflags-extra-8796",
+    "xnu-10063.141.1-sparse-index"
   ],
   "zero_init_preserved": true,
   "cflags_extra_rule_checked": true,
@@ -86,7 +133,11 @@
   "kperf": true,
   "kpc": false,
   "task_kpc_init_guarded": true,
-  "iorpc_native_only": true,
+  "iorpc_arm64_sizes": {
+    "original": 24,
+    "patched_kernel": 32,
+    "nonkernel": 24
+  },
   "prelinked_abi_verified": false,
   "cpu_fields": [
     "cluster_id",
@@ -124,9 +175,9 @@
     },
     "page_size": 4096,
     "timer_hz": 19200000,
-    "crypto_provider": "source",
+    "crypto_provider": "prelinked",
     "original_aes_binding": false,
-    "planned_patch_count": 22,
+    "planned_patch_count": 23,
     "full_patch_series": false
   },
   "fat_negative_tests": 9,

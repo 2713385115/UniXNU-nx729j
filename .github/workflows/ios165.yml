@@ -84,25 +84,42 @@ jobs:
           python3 device/targets/ios-16.5-20F66/cloud.py stage --unixnu UniXNU --board probe
           python3 UniXNU/unixnu defconfig nx729j_defconfig -D probe --os ios-16.5-20F66
           python3 device/targets/ios-16.5-20F66/cloud.py check --unixnu UniXNU --board probe
+      - name: Verify Apple 20F66 kernelcache and manifest
+        timeout-minutes: 12
+        run: python3 device/targets/ios-16.5-20F66/cloud.py cache --unixnu UniXNU --board probe
       - name: Compile native XNU 8796.121.2 for arm64
         id: compile
         run: |
           set -euo pipefail
           python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
-      - name: Verify native Mach-O, provider symbol, digest and source revision
+      - name: Verify native Mach-O, sparse index, provider selection and digest
         id: verify_native
         run: |
           set -euo pipefail
           python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Static prelink for 20F66 (not a boot image)
+        id: prelink
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          python3 UniXNU/unixnu build prelink -D probe --os ios-16.5-20F66 --kernelcache "$PWD/UniXNU/out/ipsw/20F66/kernelcache.decompressed"
+      - name: Verify candidate and unchanged component code
+        id: verify_prelink
+        run: python3 device/targets/ios-16.5-20F66/cloud.py prelink --unixnu UniXNU --board probe
       - name: Report compile status and distinct diagnostics
         if: always()
         timeout-minutes: 3
         env:
           COMPILE: ${{ steps.compile.outcome }}
           VERIFY_NATIVE: ${{ steps.verify_native.outcome }}
+          PRELINK: ${{ steps.prelink.outcome }}
+          VERIFY_PRELINK: ${{ steps.verify_prelink.outcome }}
         run: |
           set -euo pipefail
-          echo "20F66 build: $COMPILE; output check: $VERIFY_NATIVE. No prelink or device test." >> "$GITHUB_STEP_SUMMARY"
+          echo "20F66 build: $COMPILE; native check: $VERIFY_NATIVE; prelink: $PRELINK; candidate check: $VERIFY_PRELINK. No device test." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$PRELINK" == failure ]]; then
+            python3 device/targets/ios-16.5-20F66/cloud.py prelink-failure --unixnu UniXNU --board probe
+          fi
           if [[ "$COMPILE" == failure || "$VERIFY_NATIVE" == failure ]]; then
             python3 device/targets/ios-16.5-20F66/cloud.py diagnose --unixnu UniXNU --board probe
           fi

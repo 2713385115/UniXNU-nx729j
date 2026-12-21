@@ -1,4 +1,4 @@
-"""Prepare and validate a native-only 20F66 compile in a disposable CI workspace."""
+"""Prepare and validate a non-bootable 20F66 static prelink in a disposable CI workspace."""
 import argparse
 import hashlib
 import json
@@ -48,7 +48,9 @@ def check_plan(u, board, soc):
     check_native(ctx.board,flags)
     kernel.archive_plan(ctx)
     print('NX729J / SM8550 / iPhone10,6 / iOS 16.5 (20F66) / arm64 /',env['UNIXNU_XNU_TAG'])
-    print('Native only;',len(planned),'platform patches. No IPSW, payload or boot image.')
+    need((board/'package/prelink20.py').read_bytes()==(HERE/'prelink20.py').read_bytes(),'prelink tool drift')
+    need(selected['XnuPrelink'].resolve()==(u/'kits/XnuPrelink').resolve(),'unexpected prelink kit')
+    print('Static prelink;',len(planned),'patches. No payload or boot image.')
 
 
 def provider_define(native):
@@ -109,22 +111,84 @@ def report_failure(u):
 def check_output(u):
     work = u/'out/nx729j'/OS/'nx729j'
     native = work/'tree'/CONFIG['kernel']['prelink']['kernel']
-    need(provider_define(native)=='enabled','expected source provider define in prng_random.o')
+    need(provider_define(native)=='undefined','expected original provider selection in prng_random.o')
     output = work/'kernel/kernel.macho'
     record = json.loads(output.with_suffix('.json').read_bytes())
     raw = output.read_bytes()
     need(record['mode']=='native-only' and record['prelink_skipped'] is True,'unexpected prelink')
     need(struct.unpack_from('<4I',raw)==(0xfeedfacf,0x100000c,0,2),'expected arm64 MH_EXECUTE')
-    need(b'_source_corecrypto14_bootstrap\0' in raw,'missing source provider entry')
+    need(b'_source_corecrypto14_bootstrap\0' not in raw,'duplicate provider startup')
+    need(b'_kalloc_sparse_prelink_index_version\0' in raw,'missing sparse prelink index')
     digest = hashlib.sha256(raw).hexdigest()
     need(record['native_sha256']==digest==record['candidate_sha256'],'native digest')
     need(git(work/'tree/.cache/xnu-work','rev-parse','HEAD').decode().strip()==CONFIG['os']['xnu_revision'],'source drift')
     print('Native XNU only:',len(raw),'bytes; SHA-256:',digest)
 
 
+def prepare_cache(u):
+    from types import SimpleNamespace
+    sys.path.insert(0, str(u/'scripts'))
+    from unixnu import ipsw
+    # Official range reader; no provisioned device or credential is involved.
+    ctx = SimpleNamespace(board=CONFIG, out_root=u/'out')
+    source = ipsw.Ipsw(ctx, spec=CONFIG['ipsw']['url'])
+    try:
+        manifest = source.zip.read('BuildManifest.plist')
+        need(hashlib.sha256(manifest).hexdigest()==Q['build_manifest_sha256'],'BuildManifest digest')
+        need(source.member('KernelCache')==Q['kernel_member'],'wrong kernelcache member')
+        cache = ipsw.kernelcache(ctx,source)
+        need(cache==u/'out/ipsw/20F66/kernelcache.decompressed','cache path')
+        need(hashlib.sha256(cache.read_bytes()).hexdigest()==CONFIG['kernel']['prelink']['kernelcache_sha256'],
+             '20F66 cache digest')
+    finally:
+        source.zip.close()
+        source.stream.close()
+    print('20F66 D221AP BuildManifest and decompressed kernelcache verified')
+
+
+def check_prelink(u):
+    from prelink20 import POOL, LIBM
+    work = u/'out/nx729j'/OS/'nx729j'
+    native = work/'tree'/CONFIG['kernel']['prelink']['kernel']
+    output = work/'kernel/kernel.macho'
+    record = json.loads(output.with_suffix('.json').read_bytes())
+    inv = json.loads((HERE/'qualification.json').read_bytes())['prelink_inventory']
+    raw = output.read_bytes()
+    need(struct.unpack_from('<4I',raw)==(0xfeedfacf,0x100000c,0,2),'candidate format')
+    digest = hashlib.sha256(raw).hexdigest()
+    need(record['candidate_sha256']==digest and record['candidate_bytes']==len(raw),'candidate digest')
+    need(record['native_sha256']==hashlib.sha256(native.read_bytes()).hexdigest()!=digest,'native digest')
+    need(record['original_sha256']==CONFIG['kernel']['prelink']['kernelcache_sha256'],'cache identity')
+    need(record['page_size']==4096 and record['slide']==-0x1000000,'target layout')
+    need(record['components']==inv['components'] and record['kernel_interfaces']==inv['interfaces'] and
+         not record['codeless_components'],'component closure')
+    need(record['pc_relative_encodings_preserved']==inv['pc_relative'] and
+         sum(r['sha256']==POOL[2] and r['module']==LIBM for r in record['known_inline_data'])==1,
+         'prelink instruction inventory')
+    need(set(record['original_executable_sha256'])==set(inv['components']),'component executable coverage')
+    need(all(record[key] is False for key in ('source_inputs_modified','runtime_qualified','abi_qualified','loadable')),
+         'unexpected qualification')
+    print(f"::notice::20F66 static only: {len(raw)} bytes; sha256={digest}; "
+          f"{len(inv['components'])} modules; {inv['pc_relative']} PC-relative encodings; not runtime qualified")
+
+
+def diagnose_prelink(u):
+    import re
+    log = u/'out/nx729j'/OS/'nx729j/logs/prelink.log'
+    if not log.is_file():
+        print('::error::Prelink log missing; check input preparation')
+        return
+    for line in reversed(log.read_text(errors='replace').splitlines()):
+        if re.match(r'^(ValueError|KeyError|TypeError|AssertionError|ModuleNotFoundError|IndexError|struct.error): ',line):
+            if not re.search(r'(?i)secret|token|password|credential|https?://|authorization|[/\\]',line):
+                print('::error::prelink: '+line[:440].replace('%','%25').replace('::',': :'))
+                return
+    print('::error::Static prelink failed; no publishable exception')
+
+
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('action',choices=['stage','check','output','diagnose'])
+    p.add_argument('action',choices=['stage','check','output','diagnose','cache','prelink','prelink-failure'])
     p.add_argument('--unixnu',type=Path,required=True)
     p.add_argument('--board',type=Path,required=True)
     p.add_argument('--soc',type=Path)
@@ -136,7 +200,29 @@ if __name__ == '__main__':
         stage_cpu(u,board)
     elif args.action == 'check':
         check_plan(u,board,args.soc)
+    elif args.action == 'cache':
+        try:
+            prepare_cache(u)
+        except Exception as exc:
+            # Keep transport paths, query strings and raw replies out of annotations.
+            code = getattr(exc, 'code', None)
+            print('::error::20F66 cache: '+type(exc).__name__+(f' HTTP {code}' if isinstance(code,int) else ''))
+            raise
+    elif args.action == 'prelink':
+        try:
+            check_prelink(u)
+        except (ValueError,KeyError) as exc:
+            if type(exc) is ValueError and str(exc).replace(' ','').isalpha():
+                print('::error::20F66 candidate: '+str(exc)[:120])
+            raise
+    elif args.action == 'prelink-failure':
+        diagnose_prelink(u)
     elif args.action == 'diagnose':
         report_failure(u)
     else:
-        check_output(u)
+        try:
+            check_output(u)
+        except ValueError as exc:
+            if type(exc) is ValueError and str(exc).replace(' ','').isalpha():
+                print('::error::20F66 native: '+str(exc)[:120])
+            raise

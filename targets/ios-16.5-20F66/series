@@ -1,4 +1,4 @@
-# 8796 build/platform probe only; paths relative to the staged OS profile.
+# 8796 static prelink trial; paths relative to the staged OS profile.
 apple-only-cpu-tunables-8796.patch
 arch:../../../patches/xnu/architectural-timer-entry.patch
 arch:../../../patches/xnu/armvirt-platform-personality.patch
@@ -21,3 +21,4 @@ kperf-without-kpc-8796.patch
 compile-records-8796.patch
 pthread-jit-entitled-callback-8796.patch
 cflags-extra-8796.patch
+component:XnuPrelink/patches/xnu-10063.141.1-sparse-index.patch
