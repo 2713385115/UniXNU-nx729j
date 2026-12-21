@@ -255,11 +255,11 @@
     },
     {
       "file": "native-smp-secondary.patch",
-      "sha256": "8d5cacac9779669129018f723439fe6bfce4ab17293cf60bbec297a7f59dec34"
+      "sha256": "cc16c2d53cbcc50eb2547e2c6f5b61f325348d07495378d9cdf187246b4d315c"
     },
     {
       "file": "sheng-platform-power.patch",
-      "sha256": "d29ad745c48629e77968211124150ebe8f935f6da240fae333a350f64018b260"
+      "sha256": "6e68dbcdac670624f2a9806a61fef42110bfe6586029b3f1a0acb068c3a23ec2"
     },
     {
       "file": "zzz-boot-progress.patch",
@@ -267,11 +267,11 @@
     },
     {
       "file": "xnu-10063.141.1-security-init.patch",
-      "sha256": "fae782159b8d607aca4c1515ce8e3238c76dfe5d1a50f1ada7af7735f132ee5c"
+      "sha256": "f9ea76df15b01c8073c0fe8e38a1c05ac9db9202c393811756f6b616275b4675"
     },
     {
       "file": "xnu-10063.141.1-sparse-index.patch",
-      "sha256": "069ca135cec3eea8ba29aa007bc7141d5a19d5e037c4ca4b09cdabf320d2feca"
+      "sha256": "d0a2da8ca1a0b4021629b0ecaadad20c0e6cf7b3205f8d780242a60034f44d91"
     }
   ],
   "uefi_gitlinks": {

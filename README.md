@@ -9,7 +9,7 @@
 依据 [官方迁移指南](https://unixnu.com/zh/porting/migration)、[固件集成](https://unixnu.com/zh/porting/uefi-firmware)、
 [macOS runner](https://unixnu.com/zh/building) 和 [打包规范](https://unixnu.com/zh/porting/packaging)。
 设备仓库 Actions → NX729J 21H461 build；首次创建 port/nx729j-v2-21h461 分支触发一次。
-已有运行可用 Re-run jobs 重跑；workflow_dispatch 需要默认分支也有该工作流。
+从 202c065 更新至换行修复版额外触发一次。Re-run jobs 只重跑原提交；workflow_dispatch 需要默认分支也有该工作流。
 macos-26 / Xcode 26，先核对 ADT 和输入，再独立构建 UEFI 与 XNU。结果和哈希写入运行摘要；不上传二进制。
 官方 templates/package.sh 原样保留，目前仅 --dry-run。未生成 boot.img。
 
@@ -22,6 +22,7 @@ macos-26 / Xcode 26，先核对 ADT 和输入，再独立构建 UEFI 与 XNU。�
 python3 UniXNU/unixnu defconfig nx729j_defconfig -D device
 python3 UniXNU/unixnu fetch sm8550 -D device
 python3 UniXNU/unixnu tree -D device
+python3 device/scripts/test-patch-order.py -v
 python3 device/scripts/verify-host.py --unixnu UniXNU --uefi uefi
 python3 UniXNU/scripts/porting-record.py check --device device
 ~~~

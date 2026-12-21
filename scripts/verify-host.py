@@ -48,6 +48,17 @@ def validate(adt):
     require((base+x,xs,base+y,ys)==(0x17100000,0x10000,0x17180000,0x200000),'GICv3 register translation')
     require(t['/psci']['method'].rstrip(b'\0')==b'smc','PSCI')
     require([k for k in t if k.startswith('/arm-io/')]==['/arm-io/intc'],'unexpected I/O activation')
+def check_patch_order(paths, expected):
+    """Pin LF Git contents, not core.autocrlf's working-tree representation."""
+    require(len(paths)==len(expected), f'patch count: {len(paths)} vs {len(expected)}')
+    for i,(path,ref) in enumerate(zip(paths,expected,strict=True),1):
+        p=Path(path)
+        require(p.name==ref['file'],f"patch #{i}: expected {ref['file']}, got {p.name}")
+        data=p.read_bytes().replace(b'\r\n',b'\n')
+        digest=hashlib.sha256(data).hexdigest()
+        require(digest==ref['sha256'],f"patch #{i} {p.name}: expected {ref['sha256']}, got {digest}")
+    return expected
+
 def run(a):
     u=a.unixnu.resolve();f=a.uefi.resolve()
     require(call(['git','rev-parse','HEAD'],u).strip()==pins['unixnu'],'UniXNU version')
@@ -64,8 +75,7 @@ def run(a):
     require(mods==pins['modules'],'actual module commits do not match pinned Git trees')
     refs={m['name']:m['pin']for m in status['modules']if m['kind']=='refer'}
     require(refs==pins['references'],'reference pin drift')
-    series=[dict(file=Path(p).name,sha256=sha(Path(p))) for p in status['patch_order']]
-    require(series==pins['xnu_patches'],'ordered patches differ')
+    series=check_patch_order(status['patch_order'],pins['xnu_patches'])
     cfg=config.parse_config(Path(status['config_path']).read_text())
     for k in ('ARM_DT_PLATFORM','ARMCPU','NATIVE_ARCH_TIMER','NATIVE_CS_HASH_CACHE'):
         require(cfg.get('XNU_'+k) is True,'expected enabled '+k)

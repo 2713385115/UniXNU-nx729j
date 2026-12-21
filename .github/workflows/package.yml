@@ -13,8 +13,8 @@ concurrency:
 
 jobs:
   qualify:
-    # On push only run on branch creation, not on later updates.
-    if: github.event_name == 'workflow_dispatch' || github.event.created
+    # One retry for the CRLF fix, never on unrelated follow-up pushes.
+    if: github.event_name == 'workflow_dispatch' || github.event.created || github.event.before == '202c065aab5ea07408c09f189145cc32e1f3f45c'
     runs-on: macos-26
     timeout-minutes: 240
     env:
@@ -82,6 +82,7 @@ jobs:
           python3 UniXNU/unixnu defconfig nx729j_defconfig -D device
           python3 UniXNU/unixnu fetch sm8550 -D device
           python3 UniXNU/unixnu tree -D device
+          python3 device/scripts/test-patch-order.py -v
           python3 device/scripts/verify-host.py --unixnu UniXNU --uefi uefi --report host.json
           bash device/scripts/package.sh --unixnu "$PWD/UniXNU" --uefi "$PWD/uefi" --os 17 --dry-run
       - name: Build NX729J UEFI (no boot image)
