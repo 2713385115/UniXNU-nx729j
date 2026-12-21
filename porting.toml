@@ -18,7 +18,7 @@ findings = ["首轮 macOS 检查报 ordered patches differ；4 个补丁受 Wind
 completion = ["status 与输入一致"]
 limits = ["未证明 ABI 可启动"]
 next_action = ["在 macos-26 编译内核"]
-evidence = [{ kind = "host", revision = "b27ab3560e809bd3bd919c407f3d706617fbf98e", command = "python3 device/scripts/verify-host.py --unixnu UniXNU --uefi uefi --inputs uefi", reference = "docs/host.json", result = "已核对 61 个有序补丁，旧驱动不参与组装" }]
+evidence = [{ kind = "host", revision = "29611a836402fb3c2c46e6479be658edf8ba40e5", command = "python3 device/scripts/verify-host.py --unixnu UniXNU --uefi uefi --inputs uefi", reference = "docs/host.json", result = "已核对 61 个有序补丁，旧驱动不参与组装" }]
 
 [[area]]
 id = "firmware"
@@ -182,7 +182,7 @@ paths = ["docs/progress/**", "docs/*.json", "speed-probe.bin"]
 inputs = ["旧窗口仅留在父提交"]
 configuration = ["-v serial=3，不写 SHLOG"]
 procedure = ["记录组合版本和输出哈希"]
-findings = ["旧结果已剥离，避免与新分支混淆"]
+findings = ["云构建 50766067156 在 ordered patches differ 终止，未运行固件和内核。新检查输出首个错误序号、文件名及期望与实际散列。"]
 completion = ["新构建与启动观测可关联"]
 limits = ["没有新真机日志"]
 next_action = ["建立不占用 Android 数据区的日志通路"]
