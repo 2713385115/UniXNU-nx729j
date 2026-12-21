@@ -1,0 +1,490 @@
+{
+  "unixnu": "733ec93c4b6e41e9b08eef71c7062a9f4758418f",
+  "device_parent": "46add97ddd70ed9e758204880a7674c8f1654590",
+  "uefi": "f8cd5789f33614fabee0901fbb512b050efbaa58",
+  "firmware_dtb_sha256": "d439d74398df712954f6980dbc87460b9b3b77530e1939cfd500b722f70ab916",
+  "firmware_after_patch_lf": {
+    "Platforms/ZTE/nx729jPkg/nx729j.dsc": "83d01decd80052622be0fe0eae6398a73b0da5eec65694fca121972c5b4d6a6d",
+    "Platforms/ZTE/nx729jPkg/nx729j.fdf": "c53801d0089f7b56d96d7f00f3ff0715499dceeb54c4ff68f437220b7940257c",
+    "Platforms/ZTE/nx729jPkg/Include/DXE.inc": "e4dd7e221dbdae320cd9af53279bba3b8c69c5b4d012bad87d494d0b15518415",
+    "Platforms/ZTE/nx729jPkg/Library/MemoryMapLib/MemoryMapLib.c": "351bfab3a2b3a4b17d2ab405c5de68638be662b2ce19fc83f5e02116a3ce3761"
+  },
+  "firmware_patch_sha256": "3d1e5eff05da2e817fc09aa8192b885acc7373777f4695ff19f7b20896bc8545",
+  "modules": {
+    "ArmCpu": "13a27d44b1693cfe9073af6ab6264f8a307eccf7",
+    "ArmDTPlatform": "e8bd8d5de395c6cbc00d762c1bef57dbd15a448d",
+    "DarwinBoot": "28bf7aead2e1aa5db8433c58db5d3c9bad8bc71d",
+    "SoftwareAES": "f0a748968973a1eb865d431e358cf1be902dbb11",
+    "XnuPrelink": "c9082c97af3e5445dbce5e1739d24dfa225c0042",
+    "sm8550": "507be685956d29a7e0f256f44547b732618c5375"
+  },
+  "references": {
+    "AvailabilityVersions": "933f9360f1b70dfbda5548386a3d65e0358b4f7d",
+    "IOStorageFamily": "e45fbe30a7879e0b16e26dddb78538f1b00e0bff",
+    "corecrypto-2023": "11fba65b12d8830630e248dfa8344caf8b065f26",
+    "edk2": "cfb93724a06ff86ff5ba971413368a7809ee42a5",
+    "libdispatch": "30fe6a7d945340ce69cef121132f049e810089a5",
+    "libplatform": "a00a4cc36da2110578bcf3b8eeeeb93dcc7f4e11",
+    "libpthread": "c0e60fb5ecfc54cf379c261d3f9572cc22ded891",
+    "xnu": "d8b80295118ef25ac3a784134bcf95cd8e88109f"
+  },
+  "xnu_patches": [
+    {
+      "file": "apple-only-cpu-tunables.patch",
+      "sha256": "91e431249a4d756bfca8b1800b4b283340c86d1899ec8196a2fe873e8d3c251e"
+    },
+    {
+      "file": "architectural-timer-entry.patch",
+      "sha256": "809b0c951545d889a2a37c730189283e7e890340894bab6d937c914dbd20b8e5"
+    },
+    {
+      "file": "armvirt-platform-personality.patch",
+      "sha256": "00e7054c9ff2ae82b66f27bfbefd7620e9000503ea5b38b80aa90aab1e4b7225"
+    },
+    {
+      "file": "cxx-flag-dependencies.patch",
+      "sha256": "a435e8797ed24a8338db53d0eaac49c163f90170c1fb7946d0c5cdee9d7d4b52"
+    },
+    {
+      "file": "disabled-deferred-reclaim.patch",
+      "sha256": "817a0b017aebb21f773aafe2b92a81be076abc66e29275d57220635339a407e1"
+    },
+    {
+      "file": "external-archive-dependencies.patch",
+      "sha256": "0a571de8361845266d7d419b0b3d5ebadbef986840c7e06eb981c0960d7fe374"
+    },
+    {
+      "file": "kernel-sdk-root.patch",
+      "sha256": "2bcf10f4bf171afbc358cb64e9bc742563dd21f5eadf0e7a17936e87fa8ba43d"
+    },
+    {
+      "file": "local-availability.patch",
+      "sha256": "a051857d524f8836068fd2f1182ebe9e9d9ccf28b9560fb27ad634b0cb93270e"
+    },
+    {
+      "file": "mockfs-intermediate-lookup.patch",
+      "sha256": "51a5b76873c2a39b777bd4f1f5e78730ce72e93d548de6fbe4655f107731fa00"
+    },
+    {
+      "file": "mockfs-memory-device-width.patch",
+      "sha256": "506f4ba36e30a700f0d27370d07abbde6e2c689d13fbad3400a6b940569ae30a"
+    },
+    {
+      "file": "mockfs-statfs.patch",
+      "sha256": "58c9a51909b12dca9cd1ac2fdb94be748b43be1c979383b9504a0304fb16a809"
+    },
+    {
+      "file": "mockfs-test-file.patch",
+      "sha256": "4a1ef86e0bdca7b633f59885961be1939574f8ba9814d1d75ebbfd0a7a8bd919"
+    },
+    {
+      "file": "mockfs-typed-allocation.patch",
+      "sha256": "44dfe8ea590336fae48a4d5f7b8fd478a435d591a34ba77fe1d0a961c630ad57"
+    },
+    {
+      "file": "native-4k-bootstrap-capacity.patch",
+      "sha256": "4ac39b497d88b28432bc7844c7137c8d2acc1992bef53f68c3512523a80b13a3"
+    },
+    {
+      "file": "native-4k-signature-hash-cache.patch",
+      "sha256": "a12be973c4eb525cb4309c759d5bae970b158f2928f284615ba6d6969f445eb4"
+    },
+    {
+      "file": "native-4k-user-abi.patch",
+      "sha256": "981ac483ae898426486aab475e22b2286bc1d820ad047c566182c3fbf435f6d4"
+    },
+    {
+      "file": "native-aes-personality.patch",
+      "sha256": "02fe52c87a6bd801e602d03b54ce51de1362a2f2c6f75f5fc08122d3901aefff"
+    },
+    {
+      "file": "native-arm-pan.patch",
+      "sha256": "7948f0ca8ad0ac5313a32bc8d9377290f88a7d64c880bbfac8e2b4c092e916f6"
+    },
+    {
+      "file": "native-dt-panic-region.patch",
+      "sha256": "b60c2a9a72ea23832f1e64348a5c5d1152cf05db6c156283dd8a93c804cd89cb"
+    },
+    {
+      "file": "native-lookup-trace.patch",
+      "sha256": "a9636d507e1d03fa87e79ec28d6f2007bb5f2563052e863a0de5b75cef21717f"
+    },
+    {
+      "file": "native-priv-work-interval.patch",
+      "sha256": "6250b487e67dd35e97da59cc79040aa5d73f11106fbe5bc07e81047c4c33e2ed"
+    },
+    {
+      "file": "native-quiet-managed-page-report.patch",
+      "sha256": "3044601dad4bcb731a46285e65e82129bbc3a6d5e85138e29543b06f18d13a3c"
+    },
+    {
+      "file": "native-text-fixup.patch",
+      "sha256": "c4dabb43d79fe23970ef24498f9cccaf15d1a9f6af23b7f2952bd75b3f248d9b"
+    },
+    {
+      "file": "native-trust-cache-runtime.patch",
+      "sha256": "19e000ca6f70a8ddfefa503d2936894dd8315fae3ca2fb3e50d666d65252de79"
+    },
+    {
+      "file": "native-union-getattrlistbulk.patch",
+      "sha256": "f5d665fd7250717cfacced8408a0b94f282eb2764e514f61a378f7d085c7a03b"
+    },
+    {
+      "file": "native-union-lower-directory.patch",
+      "sha256": "b39e077b190134caae1842d07758795bf15b408eb637701a41b603825e5d563b"
+    },
+    {
+      "file": "native-work-interval-soft-fail.patch",
+      "sha256": "b163b85e0340abf2da104527a3b5c3c4e72abe6cacabb3bacb6001e84a67f3fe"
+    },
+    {
+      "file": "native-work-interval-trace.patch",
+      "sha256": "f2c11511c172929572c3b075b0b0f3b8ae2c63d6f229c489c0339acc4f39815c"
+    },
+    {
+      "file": "native-work-interval-instance.patch",
+      "sha256": "807df62245701f999fb5c7033a9f03a4fab195e619a0c0607fd6481d19d4c1c8"
+    },
+    {
+      "file": "non-apple-cache-monitor.patch",
+      "sha256": "116ee4e61fb68e4a403049e349ceb23334e2eff0bec0eb11dc3bd5f3259fabdf"
+    },
+    {
+      "file": "non-apple-iommu-bootstrap.patch",
+      "sha256": "a53aaf1073976aed1561cb609763c7a4214e245a50fb534cc77b643808df9e70"
+    },
+    {
+      "file": "non-apple-pmap-field.patch",
+      "sha256": "82fe0a5021d59ddb766884f802f960ad67d61be63596f0bde136bf3875ff3ff8"
+    },
+    {
+      "file": "null-root-media.patch",
+      "sha256": "a67ce9afd5af8178e83089ace6ce5d21f5e820b69e4c70dfc2cdae1be274678a"
+    },
+    {
+      "file": "offline-component-load-probes.patch",
+      "sha256": "288ee8544fef056ebaf5da0d4740d0170788d3c14b6b3b78de140e7d966b8ecb"
+    },
+    {
+      "file": "offline-legacy-start.patch",
+      "sha256": "a6ed6012f215e2c13c09f1b89fe986616af0a0674b0f6e4afd2194d4b8de4c0c"
+    },
+    {
+      "file": "offline-native-gpu-broker.patch",
+      "sha256": "dc7590c3298ead78a843f098d3f47df57350e15b30746890b162a24b6eb182f5"
+    },
+    {
+      "file": "offline-owner-boot-manifest.patch",
+      "sha256": "840a73448459b0ddad1ad7d8525ffb3bd0826d58a7e732f8283a4222c2df175e"
+    },
+    {
+      "file": "offline-owner-cache-carrier.patch",
+      "sha256": "11b292274599c7161d5eaef627d11934166b136c5e8c31098bcabb2569da3d0e"
+    },
+    {
+      "file": "offline-owner-root-binding-audit.patch",
+      "sha256": "f77d07af625d8cf2404185717e58738841ff453735f260fd7dc3c4e8526a4e69"
+    },
+    {
+      "file": "offline-owner-root-crypto-probe.patch",
+      "sha256": "35415f0a13a2770d835f0e837ecc47e6fa51934a6faa1edfc6900e5f5d479e4d"
+    },
+    {
+      "file": "offline-owner-systemos-mount.patch",
+      "sha256": "42d5642e103d25955db2864ef4cb63a2c14ae94a43b71ac2418b1e587f8de46c"
+    },
+    {
+      "file": "offline-owner-z-air-init.patch",
+      "sha256": "5b1b1252a0614eee6926fb05def89c49008a6d891dc8760e7d126d1a444ac6d9"
+    },
+    {
+      "file": "offline-pgz-alignment-probe.patch",
+      "sha256": "632daaab2392352c69226670750285ead5bbf5aa90ea93198a7c79525a23ea0f"
+    },
+    {
+      "file": "pgz-aligned-validation.patch",
+      "sha256": "b1c0e2a78de033f9c9b234820e9be93756dcd6765af8a1ecb76b209476058f25"
+    },
+    {
+      "file": "public-entitlements-header.patch",
+      "sha256": "c6922bcfde308a02b39570f5f9af8d24e4cf4d88254a80e80218b6d410a784b8"
+    },
+    {
+      "file": "published-freezer-condition.patch",
+      "sha256": "644646451d10ea720414c8ed7b31a5aa63846018a3bb686b966565169fbc9688"
+    },
+    {
+      "file": "source-corecrypto14-bootstrap.patch",
+      "sha256": "041f0d0627e83f5c276cfa87130cec04907cdd02682428d069af2a9af2a16ebd"
+    },
+    {
+      "file": "source-machine-layer.patch",
+      "sha256": "1538783d2e5956f8ba65baeca4e9490711c43b8825123860847778b256291573"
+    },
+    {
+      "file": "source-pthread-bootstrap.patch",
+      "sha256": "1bbf00cc2b4e8f227dddf2807818d10e07325beea8e6c2c0b12106228d31d643"
+    },
+    {
+      "file": "zzw-native-adreno-sandbox-grant.patch",
+      "sha256": "07992b1f83014191fcf422d6924fa53b3008560d9eb73a4d2cf340941e564c56"
+    },
+    {
+      "file": "zzwb-native-sandbox-grant-set-properties.patch",
+      "sha256": "20ceb08c197d4da0f30e59a42db6a0ab8a2a3109218c3204e67ee2956423381b"
+    },
+    {
+      "file": "zzx-pmap-sync-64bit-pa.patch",
+      "sha256": "b8419e7779f49c9c5360a8ae8e9b52a78968511a9e24e43b9edb799793e04496"
+    },
+    {
+      "file": "zzy-native-gpu-addon-mount.patch",
+      "sha256": "16cac9052e1bd78728649697cf6c8a248d784dba0355f6d8e16f462b81bef161"
+    },
+    {
+      "file": "zzy-staged-system-apps.patch",
+      "sha256": "66ebb3560de7be02e391a5a93c7d84edcf08e508e2c1b005445538c11d09f373"
+    },
+    {
+      "file": "zzyb-native-cryptex-os-view.patch",
+      "sha256": "299b2c9b2e25168512e95340864b7ae728103164b942f18bb700285267e4836a"
+    },
+    {
+      "file": "zzyc-owner-skip-launch-constraints.patch",
+      "sha256": "860ee4868bdf227e3311ae1e8d647e55f04aa530c9a5a1ab4a892fe03bf117c4"
+    },
+    {
+      "file": "native-smp-secondary.patch",
+      "sha256": "8d5cacac9779669129018f723439fe6bfce4ab17293cf60bbec297a7f59dec34"
+    },
+    {
+      "file": "sheng-platform-power.patch",
+      "sha256": "d29ad745c48629e77968211124150ebe8f935f6da240fae333a350f64018b260"
+    },
+    {
+      "file": "zzz-boot-progress.patch",
+      "sha256": "6e04d6ebe9035bb897920eceb3f6fddef1f5c6d0afa771a1f39dce741ee9b2be"
+    },
+    {
+      "file": "xnu-10063.141.1-security-init.patch",
+      "sha256": "fae782159b8d607aca4c1515ce8e3238c76dfe5d1a50f1ada7af7735f132ee5c"
+    },
+    {
+      "file": "xnu-10063.141.1-sparse-index.patch",
+      "sha256": "069ca135cec3eea8ba29aa007bc7141d5a19d5e037c4ca4b09cdabf320d2feca"
+    }
+  ],
+  "uefi_gitlinks": {
+    "Binaries": "a1501e0c2e642d6ac0d8f52c85af2a67b75a7799",
+    "Silicium-ACPI": "2d465ad77c25de908f0ec7bdfcb57f865b61233c"
+  },
+  "uefi_files": {
+    "Binaries/nx729j/QcomPkg/Drivers/ButtonsDxe/ButtonsDxe.inf": "130aabd91698cedbcddf647281f547d8835540f9",
+    "Binaries/nx729j/QcomPkg/Drivers/CPRDxe/CPRDxe.inf": "69886be57ea4c4e87a5f8740b173be1ea98cbc53",
+    "Binaries/nx729j/QcomPkg/Drivers/ChargerExDxe/ChargerExDxe.inf": "90d5ca3401ec952d05044ded34b06c7df28ffac8",
+    "Binaries/nx729j/QcomPkg/Drivers/ChipInfoDxe/ChipInfoDxe.inf": "6b1081a7e6c472c615a37f82930be172720d0b61",
+    "Binaries/nx729j/QcomPkg/Drivers/ClockDxe/ClockDxe.inf": "fba345dec1045319cef7f8c5e22f618f46a0a667",
+    "Binaries/nx729j/QcomPkg/Drivers/CmdDbDxe/CmdDbDxe.inf": "8b19ddaca03b1933de450465983ce779f75a0cc9",
+    "Binaries/nx729j/QcomPkg/Drivers/DALSYSDxe/DALSYSDxe.inf": "00a772ab394e77c95d918abfa00710f43aa126dc",
+    "Binaries/nx729j/QcomPkg/Drivers/DDRInfoDxe/DDRInfoDxe.inf": "fb9c3aaff843b5b767087b001ab73bb1cd078b69",
+    "Binaries/nx729j/QcomPkg/Drivers/DisplayDxe/DisplayDxe.inf": "4eb64a5bd99bb58882865e149dbe05d053faf1e2",
+    "Binaries/nx729j/QcomPkg/Drivers/EnvDxe/EnvDxe.inf": "cfddcfb19fcfa4c49295b9d4d5e1cfc81c7b24b9",
+    "Binaries/nx729j/QcomPkg/Drivers/FeatureEnablerDxe/FeatureEnablerDxe.inf": "f8418cd757853b74c206727a4ef99e6ae14d410a",
+    "Binaries/nx729j/QcomPkg/Drivers/GLinkDxe/GLinkDxe.inf": "1935b8d0e24f3a34c153b22e64163cf37ab17291",
+    "Binaries/nx729j/QcomPkg/Drivers/GpiDxe/GpiDxe.inf": "cc975744a8372d87b76cd4b3b6a899c08d39a8b0",
+    "Binaries/nx729j/QcomPkg/Drivers/HALIOMMUDxe/HALIOMMUDxe.inf": "f32eff347843e9eaec6d1f741402e5a80b1d3ae1",
+    "Binaries/nx729j/QcomPkg/Drivers/HWIODxe/HWIODxe.inf": "3a8a6981b8b46497e7b61f7c2e13448db6755ed6",
+    "Binaries/nx729j/QcomPkg/Drivers/I2CDxe/I2CDxe.inf": "79c29ed47879b73d2468d364d28420afb38a119f",
+    "Binaries/nx729j/QcomPkg/Drivers/ICBDxe/ICBDxe.inf": "e0f9ee97af34499951d74402a238c4574ea91b84",
+    "Binaries/nx729j/QcomPkg/Drivers/IPCCDxe/IPCCDxe.inf": "46a83014c27b9c8ab68bf911a648b3f5685fa54e",
+    "Binaries/nx729j/QcomPkg/Drivers/LimitsDxe/LimitsDxe.inf": "1e5aea6a06800430c625d101c4e928298479ad9a",
+    "Binaries/nx729j/QcomPkg/Drivers/NpaDxe/NpaDxe.inf": "b9fe354b02309fc115a329f3f49704a10ce83bde",
+    "Binaries/nx729j/QcomPkg/Drivers/PILDxe/PILDxe.inf": "074f1dea9ad884dcb5eacd4d2ab705cac08e3196",
+    "Binaries/nx729j/QcomPkg/Drivers/PILProxyDxe/PILProxyDxe.inf": "cc0bf1d0e63c8b29b9cba5fc7f8ad0006bdd40ad",
+    "Binaries/nx729j/QcomPkg/Drivers/PlatformInfoDxe/PlatformInfoDxe.inf": "6500622bfb611f65793f224d229308bebb4f9b3b",
+    "Binaries/nx729j/QcomPkg/Drivers/PmicDxe/PmicDxeLa.inf": "13d080757ba858f8a58e3c83acde9d410c3020fc",
+    "Binaries/nx729j/QcomPkg/Drivers/PmicGlinkDxe/PmicGlinkDxe.inf": "7cff850693a1e6251c0b50b8ac5372b1c8eba5b0",
+    "Binaries/nx729j/QcomPkg/Drivers/PwrUtilsDxe/PwrUtilsDxe.inf": "c5a98f60a98379a8bfc9b91962afb8ba49924794",
+    "Binaries/nx729j/QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.inf": "69dabbc931c6e0cd59e75ab25abe7cccd52d8171",
+    "Binaries/nx729j/QcomPkg/Drivers/RNGDxe/RngDxe.inf": "994e3e632b17568d78a4e1d5e3a85286ee022f83",
+    "Binaries/nx729j/QcomPkg/Drivers/RpmhDxe/RpmhDxe.inf": "c2d5938628a62ca1782a11df88af7ca3440f8657",
+    "Binaries/nx729j/QcomPkg/Drivers/RscDxe/RscDxe.inf": "4d85c3ca900393154a268643b4ecf69a77ab1ad6",
+    "Binaries/nx729j/QcomPkg/Drivers/SPIDxe/SPIDxe.inf": "9cea15b0d7e62b9aa313875eaa251b43e5c40732",
+    "Binaries/nx729j/QcomPkg/Drivers/SPMIDxe/SPMIDxe.inf": "95f9f361f29d430e4e5ef5e6e2e73486c40df8a1",
+    "Binaries/nx729j/QcomPkg/Drivers/SPSSDxe/SPSSDxe.inf": "2a347248e6dcd9f5892e9b9da1d12a3031e81c89",
+    "Binaries/nx729j/QcomPkg/Drivers/SdccDxe/SdccDxe.inf": "42ed6d64c6bf255effd24bfb41e8e3f3f767b766",
+    "Binaries/nx729j/QcomPkg/Drivers/ShmBridgeDxe/ShmBridgeDxeLA.inf": "e39da7c6a3277a574bca43588bd1a0623fe51570",
+    "Binaries/nx729j/QcomPkg/Drivers/SmemDxe/SmemDxe.inf": "af77df110eea4c132a86d4714ea8c9a4a27d5069",
+    "Binaries/nx729j/QcomPkg/Drivers/TLMMDxe/TLMMDxe.inf": "92503e5e44ade698e586a6cfdefd6bf233f368f3",
+    "Binaries/nx729j/QcomPkg/Drivers/TsensDxe/TsensDxe.inf": "46be4b0cb7e78ed2ec0aa32b17149a0192b06937",
+    "Binaries/nx729j/QcomPkg/Drivers/TzDxe/ScmDxeCompat.inf": "7a0a3615511c1b38da7f5824d2c862b571c789a4",
+    "Binaries/nx729j/QcomPkg/Drivers/TzDxe/TzDxeLA.inf": "3927dec470b7734069ae6e699370dea576689760",
+    "Binaries/nx729j/QcomPkg/Drivers/UCDxe/UCDxe.inf": "4e0801838e2c735b106de79ce9bb88ddd7a79b97",
+    "Binaries/nx729j/QcomPkg/Drivers/UFSDxe/UFSDxe.inf": "062288496f030eb964da2e40713245711a342afc",
+    "Binaries/nx729j/QcomPkg/Drivers/ULogDxe/ULogDxe.inf": "da141a88e2b0e2a627c9a17c2636bd8476329fd1",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbConfigDxe/UsbConfigDxe.inf": "f7a95827e63dd994a13acbbb18f3412472ad4eec",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbDeviceDxe/UsbDeviceDxe.inf": "9cb0a3d070cc50303e92076418ed1b6f6a06dea7",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbInitDxe/UsbInitDxe.inf": "83d0695c517c3e3265237c81a554ea783298b6c6",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbMsdDxe/UsbMsdDxe.inf": "ba0a2334fee970bcc39e98ea7dabd23de1160440",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbPwrCtrlDxe/UsbPwrCtrlDxe.inf": "5b4857ecee9e5a245c7882a122e9c744f0075c1d",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbfnDwc3Dxe/UsbfnDwc3Dxe.inf": "bec64c674e97cbddc16bea73da125a2f98bea85f",
+    "Binaries/nx729j/QcomPkg/Drivers/VcsDxe/VcsDxe.inf": "3f39b2b9488255257f8c8af3c83c4b3e43901564",
+    "Binaries/nx729j/QcomPkg/Drivers/XhciDxe/XhciDxe.inf": "47c9f922b39cfa09704a0ccafb5a23dc3893a5f6",
+    "Binaries/nx729j/QcomPkg/Drivers/XhciPciEmulationDxe/XhciPciEmulationDxe.inf": "07619b1632a6e0a34abab55765d2bdc4d3db0b3b",
+    "Binaries/nx729j/RawFiles/PanelSimConfig.csv": "a95f1149a0f599e89f60f74c1a407414cb76c6f7",
+    "Binaries/nx729j/RawFiles/Panel_boe_amoled_fhd_dsc_cmd.xml": "7a145a4e0d6dd93a394236459d0dec78fc982ca5",
+    "Binaries/nx729j/RawFiles/Panel_boe_amoled_wqhd_dsc_cmd.xml": "c09e84fb2d75d35a24846adb6217fadff313786e",
+    "Binaries/nx729j/RawFiles/Panel_boe_amoled_wqhd_dsc_vid.xml": "25561bfcf955faf6e54f130b5efd45986b737002",
+    "Binaries/nx729j/RawFiles/Panel_leia_rm692f0_6p67_1080p_dsc_cmd.xml": "507a598768a46ddc139977e80d880aa5522d8c22",
+    "Binaries/nx729j/RawFiles/Panel_nt36860_wqhd_dsc_cmd.xml": "9fb8731e85697390da9286830186c41bb7fdbb2f",
+    "Binaries/nx729j/RawFiles/Panel_nt36860_wqhd_dsc_vid.xml": "ef561307e0098b7370b83c73be986aaf6689b7c2",
+    "Binaries/nx729j/RawFiles/Panel_r66451_120hz_fhd_plus_dsc_cmd.xml": "b8311970fffb02379affeff6bec4140b7c37e195",
+    "Binaries/nx729j/RawFiles/Panel_r66451_120hz_fhd_plus_dsc_cmd_demura.xml": "67d2a724255da981a9aad81bc00457f31c850788",
+    "Binaries/nx729j/RawFiles/Panel_r66451_120hz_fhd_plus_dsc_cmd_hdk.xml": "f42c40c50ad17fca2dc1d1489065c538ef601ecf",
+    "Binaries/nx729j/RawFiles/Panel_r66451_120hz_fhd_plus_dsc_vid.xml": "64cc74772b80ee46d2b16277728e6ee5973fd3fa",
+    "Binaries/nx729j/RawFiles/Panel_r66451_144hz_fhd_plus_dsc_cmd_cphy.xml": "2c609340fa62e0a38a6da15e2e167810ac4ea1a2",
+    "Binaries/nx729j/RawFiles/Panel_r66451_144hz_fhd_plus_dsc_vid_cphy.xml": "3e19c72f77acc5700c611c35a454506d03bfcda3",
+    "Binaries/nx729j/RawFiles/Panel_r66451_60hz_fhd_plus_dsc_cmd.xml": "123a62d19e68280f459c50addce1958af04d059d",
+    "Binaries/nx729j/RawFiles/Panel_r66451_60hz_fhd_plus_dsc_vid.xml": "5de2a96ca22e6c1de503292c9cbbafea7b337627",
+    "Binaries/nx729j/RawFiles/Panel_secondary_truly_1080p_cmd.xml": "f3c452d5883e1c7510fe0c94e5cd8c178626eb11",
+    "Binaries/nx729j/RawFiles/Panel_secondary_truly_1080p_vid.xml": "402e2eb4faba2c4d070dc87219135d6f192bf8e8",
+    "Binaries/nx729j/RawFiles/Panel_secondary_vtdr6130_144hz_fhd_plus_dsc_cmd.xml": "f27be5edd5e481d4e24ef6ff523b26406c3adc85",
+    "Binaries/nx729j/RawFiles/Panel_secondary_vtdr6130_144hz_fhd_plus_dsc_vid.xml": "ef5a3e9b87ab72472fe802cef95578ba26e50c10",
+    "Binaries/nx729j/RawFiles/Panel_sharp_1080p_cmd.xml": "39e26692682593ff05aa729f63a29575fe5232c0",
+    "Binaries/nx729j/RawFiles/Panel_sharp_120hz_qhd_plus_dsc_cmd.xml": "77bf9157f07b8ec0a155ae453cdf63be7759b808",
+    "Binaries/nx729j/RawFiles/Panel_sharp_120hz_qhd_plus_dsc_vid.xml": "6c03fb22de5ab306954ba8ee9fcc8c81cf7f95a5",
+    "Binaries/nx729j/RawFiles/Panel_sharp_4k_dsc_cmd.xml": "67d7913f6867f8ed9788dcd75df10b4b15f97dad",
+    "Binaries/nx729j/RawFiles/Panel_sharp_4k_dsc_vid.xml": "a40ab26f5ddebea3423e4da039ae6da6c55ac832",
+    "Binaries/nx729j/RawFiles/Panel_truly_1080p_cmd.xml": "db23516df27b14633fa90d1c4a93f6b3218aa835",
+    "Binaries/nx729j/RawFiles/Panel_truly_1080p_vid.xml": "da33d40cfce6be9dc8c1c467a1b9fe7caced491f",
+    "Binaries/nx729j/RawFiles/Panel_truly_wqxga_cmd_splitlink.xml": "5038d3f3ed232980235e9efd71c69c934204bfcc",
+    "Binaries/nx729j/RawFiles/Panel_truly_wqxga_dsc_cmd.xml": "14fb529a34604a3c12c1661bafc3568292d7e68c",
+    "Binaries/nx729j/RawFiles/Panel_truly_wqxga_dsc_vid.xml": "99be9b25a83f2749326b441cc2912e5f25447523",
+    "Binaries/nx729j/RawFiles/Panel_truly_wqxga_dual_cmd.xml": "0d350f119d29fcaec43c06791933c68e8f5f96e7",
+    "Binaries/nx729j/RawFiles/Panel_truly_wqxga_dual_vid.xml": "ccb0841e16fe0faa9f17b6d912166e1bc252b0a1",
+    "Binaries/nx729j/RawFiles/Panel_vtdr6130_144hz_fhd_plus_dsc_cmd.xml": "07fac0629e58f1441bd4c44db54495c029899838",
+    "Binaries/nx729j/RawFiles/Panel_vtdr6130_144hz_fhd_plus_dsc_cmd_demura.xml": "a7f72a598dbeb38fce4e62bedf82ec0de7dfc2ed",
+    "Binaries/nx729j/RawFiles/Panel_vtdr6130_144hz_fhd_plus_dsc_cmd_rfi.xml": "2b31853fbd93d878f9f32f55d89d03dc3437d61f",
+    "Binaries/nx729j/RawFiles/Panel_vtdr6130_144hz_fhd_plus_dsc_vid.xml": "1bc5bb27f045e3cdb329f54e751a22db92ff3757",
+    "Binaries/nx729j/RawFiles/Panel_vtdr6130_60hz_fhd_plus_dsc_cmd.xml": "5a94088a385552092ab1d7a529e623ab242b736e",
+    "Binaries/nx729j/RawFiles/Panel_vtdr6130_60hz_fhd_plus_dsc_vid.xml": "31766d351fa89c1f0a27ff788bf268cbdc8080d1",
+    "Binaries/nx729j/RawFiles/Panel_zte_bf068_nt377705_6p78_1260p_dsc_cmd.xml": "1f6d6408f1eea8ee798223dcb0304327130aa546",
+    "Binaries/nx729j/RawFiles/Panel_zte_bf068_nt37900_fold_dev1_dsc_cmd.xml": "901e5f1e1e88bb164915937bafb95043f4451a5a",
+    "Binaries/nx729j/RawFiles/Panel_zte_bf068_nt37900_fold_dev2_dsc_cmd.xml": "1d1581b5985eaeebe925bb1a8913f1a2ead3e788",
+    "Binaries/nx729j/RawFiles/Panel_zte_bf068_rm692h0_6p97_1116p_dsc_cmd.xml": "684ecfab29531647c054f46faa87a528013109a3",
+    "Binaries/nx729j/RawFiles/Panel_zte_bf068_rm692h0_6p97_magic_dsc_cmd.xml": "1ab731bea555242a5c52e6fe2b25e72ff952e190",
+    "Binaries/nx729j/RawFiles/Panel_zte_visionox_od6630_dsc_cmd.xml": "43846dca2e47f260b57d91b6ffc7e9c68bc38620",
+    "Binaries/nx729j/RawFiles/Panel_zte_visionox_rm692e5_1080p_dsc_cmd.xml": "64cc4015b08843cfe71d408b31b3ea2c2f722262",
+    "Binaries/nx729j/RawFiles/Panel_zte_visionox_rm692e5_f20_dev1_dsc_cmd.xml": "5ddc15ecd974bcc71d9ade87c274236846b6fcfc",
+    "Binaries/nx729j/RawFiles/Panel_zte_visionox_rm692e5_f20_dev2_dsc_cmd.xml": "8f344b86a5e89950cb6b31ed3ee7a5ea6493475b",
+    "Binaries/nx729j/RawFiles/QcomChargerCfg.cfg": "d722c8c6f0744a89648d505d4d30f54ae81d3065",
+    "Binaries/nx729j/RawFiles/SecParti.cfg": "0ac0105c54fc73d274fb8f9142ada8d0fe2b2521",
+    "Binaries/nx729j/RawFiles/uefipil.cfg": "87f9159b768a99a1f18066ede44a43a5a4531176",
+    "Silicium-ACPI/Platforms/ZTE/nx729j/AcpiTables.inf": "0144cdd26443b5785974c42c7036b2e159165470",
+    "Silicium-ACPI/Platforms/ZTE/nx729j/DSDT.aml": "d37d1deffd07f4b806145e6c47d3f856efb67ecd"
+  },
+  "uefi_indirect": {
+    "Binaries/nx729j/QcomPkg/Drivers/ButtonsDxe/ButtonsDxe.depex": "02c7ff308c3559102527521b4b49a24acae60c88",
+    "Binaries/nx729j/QcomPkg/Drivers/ButtonsDxe/ButtonsDxe.patched.efi": "3c2fe5f8964607c5b1c17e931ace8aba2519c158",
+    "Binaries/nx729j/QcomPkg/Drivers/CPRDxe/CPRDxe.depex": "d24065d0a99275afc19518d1fcc4f0a5d44239af",
+    "Binaries/nx729j/QcomPkg/Drivers/CPRDxe/CPRDxe.efi": "bec32217ae5d1374d6bf22f4b20f25ea2e2b2f26",
+    "Binaries/nx729j/QcomPkg/Drivers/ChargerExDxe/ChargerExDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/ChargerExDxe/ChargerExDxe.efi": "71d39ccecee24a7cc72788db9a577b760fdbf5bb",
+    "Binaries/nx729j/QcomPkg/Drivers/ChipInfoDxe/ChipInfoDxe.depex": "26bd57d168a45aa4a9f3e380db8f5e9de8ac6df4",
+    "Binaries/nx729j/QcomPkg/Drivers/ChipInfoDxe/ChipInfoDxe.efi": "dd564061d2a453c0580939e61af858b5e293b4ad",
+    "Binaries/nx729j/QcomPkg/Drivers/ClockDxe/ClockDxe.depex": "14cd96a5fe1a19197a23c8cc07c7a8fabcd0cebd",
+    "Binaries/nx729j/QcomPkg/Drivers/ClockDxe/ClockDxe.patched.efi": "3921d2a18791d6880460ebda35b76cfb2c8aadfe",
+    "Binaries/nx729j/QcomPkg/Drivers/CmdDbDxe/CmdDbDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/CmdDbDxe/CmdDbDxe.efi": "acec75bc9be66337869b960f04421482ec2324b6",
+    "Binaries/nx729j/QcomPkg/Drivers/DALSYSDxe/DALSYSDxe.depex": "098cfdc1c3cdcb302015de99c074d4b6c21240aa",
+    "Binaries/nx729j/QcomPkg/Drivers/DALSYSDxe/DALSYSDxe.efi": "66375260fc3d1c27b424c2162afd4fbd98b69837",
+    "Binaries/nx729j/QcomPkg/Drivers/DDRInfoDxe/DDRInfoDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/DDRInfoDxe/DDRInfoDxe.efi": "6599868859758e7a13f9103cdf801e10d01b47ab",
+    "Binaries/nx729j/QcomPkg/Drivers/DisplayDxe/DisplayDxe.depex": "f4d1d0525805186a87aedf49064eafd0abafe1b9",
+    "Binaries/nx729j/QcomPkg/Drivers/DisplayDxe/DisplayDxe.efi": "0338ff672e29618b42af470f0d2eeaa7582a21a9",
+    "Binaries/nx729j/QcomPkg/Drivers/EnvDxe/EnvDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/EnvDxe/EnvDxe.efi": "bbccfa67caf2216a49ed8389de3b6a339b21b1e3",
+    "Binaries/nx729j/QcomPkg/Drivers/FeatureEnablerDxe/FeatureEnablerDxe.efi": "5d7a29f9e0ed0b4c943188edcdfde023236f78bb",
+    "Binaries/nx729j/QcomPkg/Drivers/GLinkDxe/GLinkDxe.depex": "fd2256c646ee789de691837da5c402b428e97c3b",
+    "Binaries/nx729j/QcomPkg/Drivers/GLinkDxe/GLinkDxe.efi": "3aa328dc717ebd53a7df93e523d656da90e2520a",
+    "Binaries/nx729j/QcomPkg/Drivers/GpiDxe/GpiDxe.depex": "1a5bc1e18e0338d54963af99cb0caa9bd3ceb5a6",
+    "Binaries/nx729j/QcomPkg/Drivers/GpiDxe/GpiDxe.efi": "d61d525eb59116668ca904a9e785fbbfa22661e7",
+    "Binaries/nx729j/QcomPkg/Drivers/HALIOMMUDxe/HALIOMMUDxe.depex": "1a5bc1e18e0338d54963af99cb0caa9bd3ceb5a6",
+    "Binaries/nx729j/QcomPkg/Drivers/HALIOMMUDxe/HALIOMMUDxe.efi": "6c94dfd93d9a330dc441be3fa50baa00a45dc2f8",
+    "Binaries/nx729j/QcomPkg/Drivers/HWIODxe/HWIODxe.depex": "d24065d0a99275afc19518d1fcc4f0a5d44239af",
+    "Binaries/nx729j/QcomPkg/Drivers/HWIODxe/HWIODxe.efi": "6017a839ea3d43b65be8d7dcba286a057ac28828",
+    "Binaries/nx729j/QcomPkg/Drivers/I2CDxe/I2CDxe.depex": "11fe8cca73649a5e8d1ea12c6a00b8b08ff95721",
+    "Binaries/nx729j/QcomPkg/Drivers/I2CDxe/I2CDxe.efi": "0a16212cf8926ac1c0836542cee0fb347dc39f83",
+    "Binaries/nx729j/QcomPkg/Drivers/ICBDxe/ICBDxe.depex": "14cd96a5fe1a19197a23c8cc07c7a8fabcd0cebd",
+    "Binaries/nx729j/QcomPkg/Drivers/ICBDxe/ICBDxe.efi": "73402cac6a24085b5203c335f89ad750d266a148",
+    "Binaries/nx729j/QcomPkg/Drivers/IPCCDxe/IPCCDxe.depex": "d24065d0a99275afc19518d1fcc4f0a5d44239af",
+    "Binaries/nx729j/QcomPkg/Drivers/IPCCDxe/IPCCDxe.efi": "e2f0751884918c18b5e54fcb3bd5c3122ac29a87",
+    "Binaries/nx729j/QcomPkg/Drivers/LimitsDxe/LimitsDxe.efi": "20e41b7bdded4ee071a391dabed466d83e8ebc67",
+    "Binaries/nx729j/QcomPkg/Drivers/NpaDxe/NpaDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/NpaDxe/NpaDxe.efi": "9fc1016b247eb709fbcd669a4f79b00df1d3e6ef",
+    "Binaries/nx729j/QcomPkg/Drivers/PILDxe/PILDxe.depex": "d24065d0a99275afc19518d1fcc4f0a5d44239af",
+    "Binaries/nx729j/QcomPkg/Drivers/PILDxe/PILDxe.efi": "795291015df38a9aeb42cdda101fa582386c0053",
+    "Binaries/nx729j/QcomPkg/Drivers/PILProxyDxe/PILProxyDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/PILProxyDxe/PILProxyDxe.efi": "c0c47575379c6dfe1f46a5026b69349d4162c414",
+    "Binaries/nx729j/QcomPkg/Drivers/PlatformInfoDxe/PlatformInfoDxe.depex": "d24065d0a99275afc19518d1fcc4f0a5d44239af",
+    "Binaries/nx729j/QcomPkg/Drivers/PlatformInfoDxe/PlatformInfoDxe.efi": "ddea686cf51015cca3e2ee1b790e88446f951a90",
+    "Binaries/nx729j/QcomPkg/Drivers/PmicDxe/PmicDxeLa.depex": "743af298310d32b27b401265ebe49e8f2776cfd6",
+    "Binaries/nx729j/QcomPkg/Drivers/PmicDxe/PmicDxeLa.patched.efi": "388f63f86d8f2074d12f9faf1bf91b6190f96a38",
+    "Binaries/nx729j/QcomPkg/Drivers/PmicGlinkDxe/PmicGlinkDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/PmicGlinkDxe/PmicGlinkDxe.efi": "46f6e5927aec6fabc39d95bf8a941ab05ebe8216",
+    "Binaries/nx729j/QcomPkg/Drivers/PwrUtilsDxe/PwrUtilsDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/PwrUtilsDxe/PwrUtilsDxe.efi": "26ef6145ac379e4bc9102706068c5183dee78c2c",
+    "Binaries/nx729j/QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.patched.efi": "59b6c74618726c3b0147874854bd29d3e5889251",
+    "Binaries/nx729j/QcomPkg/Drivers/RNGDxe/RngDxe.efi": "18addf8c9bd3305304df1f16552bb641f94bebfe",
+    "Binaries/nx729j/QcomPkg/Drivers/RpmhDxe/RpmhDxe.depex": "d24065d0a99275afc19518d1fcc4f0a5d44239af",
+    "Binaries/nx729j/QcomPkg/Drivers/RpmhDxe/RpmhDxe.efi": "53af417b25420b9ca1a1a0dd4fef57cc925a0873",
+    "Binaries/nx729j/QcomPkg/Drivers/RscDxe/RscDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/RscDxe/RscDxe.efi": "13f31897fe903df93e673e4bc5bca7fcbb2eded8",
+    "Binaries/nx729j/QcomPkg/Drivers/SPIDxe/SPIDxe.depex": "11fe8cca73649a5e8d1ea12c6a00b8b08ff95721",
+    "Binaries/nx729j/QcomPkg/Drivers/SPIDxe/SPIDxe.efi": "756fa03f63e76217edb588096a24ac2933042654",
+    "Binaries/nx729j/QcomPkg/Drivers/SPMIDxe/SPMIDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/SPMIDxe/SPMIDxe.efi": "9f16b32c80e9dd558ebb634f45955a55dcb3b546",
+    "Binaries/nx729j/QcomPkg/Drivers/SPSSDxe/SPSSDxe.depex": "d24065d0a99275afc19518d1fcc4f0a5d44239af",
+    "Binaries/nx729j/QcomPkg/Drivers/SPSSDxe/SPSSDxe.efi": "a506c9826e52dab3f95b5ecfde5d38200305c88d",
+    "Binaries/nx729j/QcomPkg/Drivers/SdccDxe/SdccDxe.depex": "265ee7cb4747c4002003849c640b7ed406f92946",
+    "Binaries/nx729j/QcomPkg/Drivers/SdccDxe/SdccDxe.efi": "fa0b5737feffeffa9598d2bb85e7116b5c7ac960",
+    "Binaries/nx729j/QcomPkg/Drivers/ShmBridgeDxe/ShmBridgeDxeLA.efi": "86d74cb7fccd8cd31bbe2394af8573a940da9ab2",
+    "Binaries/nx729j/QcomPkg/Drivers/SmemDxe/SmemDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/SmemDxe/SmemDxe.efi": "52abbe3c74217508a49ccb06fc2e6b62607a51a4",
+    "Binaries/nx729j/QcomPkg/Drivers/TLMMDxe/TLMMDxe.depex": "d24065d0a99275afc19518d1fcc4f0a5d44239af",
+    "Binaries/nx729j/QcomPkg/Drivers/TLMMDxe/TLMMDxe.efi": "903f7347ff36256cdcefce28eadc1bc6389d6b65",
+    "Binaries/nx729j/QcomPkg/Drivers/TsensDxe/TsensDxe.depex": "d24065d0a99275afc19518d1fcc4f0a5d44239af",
+    "Binaries/nx729j/QcomPkg/Drivers/TsensDxe/TsensDxe.efi": "270170b4e9d08eae7793157166e6a5e2fcd19eef",
+    "Binaries/nx729j/QcomPkg/Drivers/TzDxe/ScmDxeCompat.efi": "f43b01d9dc6da2658bd0d5aa76442a53c2e9431e",
+    "Binaries/nx729j/QcomPkg/Drivers/TzDxe/TzDxeLA.patched.efi": "ef61423802d587111f4e9b02011338fd47268d77",
+    "Binaries/nx729j/QcomPkg/Drivers/UCDxe/UCDxe.efi": "870a8597e06399e80bbcd019382898b9776f6107",
+    "Binaries/nx729j/QcomPkg/Drivers/UFSDxe/UFSDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/UFSDxe/UFSDxe.patched.efi": "a4573f755ed5c85fe5a4062a2b73e80388649eed",
+    "Binaries/nx729j/QcomPkg/Drivers/ULogDxe/ULogDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/ULogDxe/ULogDxe.efi": "4f680fb558597554c785fd26f55b573abf780e92",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbConfigDxe/UsbConfigDxe.depex": "89c248fc5d7cb89b13f791f4987981f52f1a2f05",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbConfigDxe/UsbConfigDxe.patched.efi": "8416f1961619b9385b3922c2ee241cf1dfd24c4a",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbDeviceDxe/UsbDeviceDxe.depex": "71c98bd576851ac937dcd991440da9cf028d172e",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbDeviceDxe/UsbDeviceDxe.efi": "a261b657d1ea4aa451d54ec93db22db4c1ef4cde",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbInitDxe/UsbInitDxe.depex": "2faa00f81ff2f3151db02a640bb0f98df05ef4a0",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbInitDxe/UsbInitDxe.efi": "60d0aec03892a47188783fef1b59616b4231cf6b",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbMsdDxe/UsbMsdDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbMsdDxe/UsbMsdDxe.efi": "7b2f626798ee04c62144d535caf897d1e8af9c7c",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbPwrCtrlDxe/UsbPwrCtrlDxe.depex": "2a47cc2299e27df4eb093f8e50dfc4f570edaff1",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbPwrCtrlDxe/UsbPwrCtrlDxe.efi": "24400583c80f64263af06baba137dc886e5b9bae",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbfnDwc3Dxe/UsbfnDwc3Dxe.depex": "2b007dea2368ecb12314f1a3ffd285a18550e1a5",
+    "Binaries/nx729j/QcomPkg/Drivers/UsbfnDwc3Dxe/UsbfnDwc3Dxe.efi": "cb66bf46f4a64a6fe25ce861ac4e4e0e69d0ce94",
+    "Binaries/nx729j/QcomPkg/Drivers/VcsDxe/VcsDxe.depex": "14cd96a5fe1a19197a23c8cc07c7a8fabcd0cebd",
+    "Binaries/nx729j/QcomPkg/Drivers/VcsDxe/VcsDxe.efi": "d53b80dbee712ec8d982711d41741863d137efce",
+    "Binaries/nx729j/QcomPkg/Drivers/XhciDxe/XhciDxe.efi": "ccb0a39c9196c7131bffcc8e20278173e27feb72",
+    "Binaries/nx729j/QcomPkg/Drivers/XhciPciEmulationDxe/XhciPciEmulationDxe.depex": "4b367c247eaf864d1bf64f7fbf0f8fa440da5607",
+    "Binaries/nx729j/QcomPkg/Drivers/XhciPciEmulationDxe/XhciPciEmulationDxe.efi": "ebac3be46cd000c112043b1d5443ad7b245bdbf3",
+    "Silicium-ACPI/Common/SSDT.aml": "a6aa2d76695ef20c1073b393cb896c91962e7907",
+    "Silicium-ACPI/Silicon/Qualcomm/Kailua/APIC.aml": "3b384a1ebf3313ae271b53af126961d43f2838eb",
+    "Silicium-ACPI/Silicon/Qualcomm/Kailua/DBG2.aml": "6841b70cc47180b83c0617987eef2ede29d8372c",
+    "Silicium-ACPI/Silicon/Qualcomm/Kailua/FACP.aml": "4489632122353f3a368dc9daa1ae4c53ce70ed99",
+    "Silicium-ACPI/Silicon/Qualcomm/Kailua/GTDT.aml": "5ad28486e42ce997008b2f4897d22cfabf5fe5e6",
+    "Silicium-ACPI/Silicon/Qualcomm/Kailua/PPTT.aml": "44f49d72ad8de507f9701db28ac2e31a140b8d6d"
+  }
+}

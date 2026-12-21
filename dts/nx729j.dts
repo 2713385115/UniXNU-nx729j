@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+/dts-v1/;
+/include/ "sm8550.dtsi"
+
+/ {
+    model = "Nubia RedMagic 8 Pro+ (NX729J)";
+    compatible = "nubia,nx729j", "qcom,sm8550";
+    qcom,board-id = <0x10008 0>;
+
+    // DDR region 0 only. Discontiguous high banks are NOT linear extensions.
+    // Not a UEFI allocation map. Never pass this hardware DTB to the ABL.
+    memory@80000000 {
+        device_type = "memory";
+        reg = <0 0x80000000 0 0x80000000>;
+    };
+
+    reserved-memory {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+        // Board-specific fixed ranges from the pinned firmware FDT, plus FD and stack.
+        gunyah-hyp-region@80000000 {
+            reg = <0 0x80000000 0 0xa00000>;
+            no-map;
+        };
+        cpusys-vm-region@80a00000 {
+            reg = <0 0x80a00000 0 0x400000>;
+            no-map;
+        };
+        xbl-dt-log-merged@81a00000 {
+            reg = <0 0x81a00000 0 0x260000>;
+            no-map;
+        };
+        aop-cmd-db-region@81c60000 {
+            reg = <0 0x81c60000 0 0x20000>;
+            no-map;
+        };
+        aop-config-merged-region@81c80000 {
+            reg = <0 0x81c80000 0 0x74000>;
+            no-map;
+        };
+        smem-region@81d00000 {
+            reg = <0 0x81d00000 0 0x200000>;
+            no-map;
+        };
+        adsp-mhi-region@81f00000 {
+            reg = <0 0x81f00000 0 0x20000>;
+            no-map;
+        };
+        global-sync-region@82600000 {
+            reg = <0 0x82600000 0 0x100000>;
+            no-map;
+        };
+        tz-stat-region@82700000 {
+            reg = <0 0x82700000 0 0x100000>;
+            no-map;
+        };
+        mpss-region@8a800000 {
+            reg = <0 0x8a800000 0 0x10800000>;
+            no-map;
+        };
+        q6-mpss-dtb-region@9b000000 {
+            reg = <0 0x9b000000 0 0x80000>;
+            no-map;
+        };
+        ipa-fw-region@9b080000 {
+            reg = <0 0x9b080000 0 0x10000>;
+            no-map;
+        };
+        ipa-gsi-region@9b090000 {
+            reg = <0 0x9b090000 0 0xa000>;
+            no-map;
+        };
+        gpu-micro-code-region@9b09a000 {
+            reg = <0 0x9b09a000 0 0x2000>;
+            no-map;
+        };
+        spss-region-region@9b100000 {
+            reg = <0 0x9b100000 0 0x180000>;
+            no-map;
+        };
+        spu-tz-shared-mem@9b280000 {
+            reg = <0 0x9b280000 0 0x60000>;
+            no-map;
+        };
+        spu-modem-shared-mem@9b2e0000 {
+            reg = <0 0x9b2e0000 0 0x20000>;
+            no-map;
+        };
+        camera-region@9b300000 {
+            reg = <0 0x9b300000 0 0x800000>;
+            no-map;
+        };
+        video-region@9bb00000 {
+            reg = <0 0x9bb00000 0 0x700000>;
+            no-map;
+        };
+        cvp-region@9c200000 {
+            reg = <0 0x9c200000 0 0x700000>;
+            no-map;
+        };
+        cdsp-region@9c900000 {
+            reg = <0 0x9c900000 0 0x2000000>;
+            no-map;
+        };
+        q6-cdsp-dtb-region@9e900000 {
+            reg = <0 0x9e900000 0 0x80000>;
+            no-map;
+        };
+        q6-adsp-dtb-region@9e980000 {
+            reg = <0 0x9e980000 0 0x80000>;
+            no-map;
+        };
+        adspslpi-region@9ea00000 {
+            reg = <0 0x9ea00000 0 0x4080000>;
+            no-map;
+        };
+        firmware@a7100000 {
+            reg = <0 0xa7100000 0 0x300000>;
+            no-map;
+        };
+        stack@a760d000 {
+            reg = <0 0xa760d000 0 0x40000>;
+            no-map;
+        };
+        framebuffer@b8000000 {
+            label = "cont_splash_region";
+            reg = <0 0xb8000000 0 0x2b00000>;
+            no-map;
+        };
+        ramoops@c0000000 {
+            reg = <0 0xc0000000 0 0x200000>;
+            no-map;
+        };
+        mpss-dsm-region@d4d00000 {
+            reg = <0 0xd4d00000 0 0x3300000>;
+            no-map;
+        };
+        tz-reserved-region@d8000000 {
+            reg = <0 0xd8000000 0 0x100000>;
+            no-map;
+        };
+        xbl-sc-region@d8100000 {
+            reg = <0 0xd8100000 0 0x40000>;
+            no-map;
+        };
+        cpucp-fw-region@d8140000 {
+            reg = <0 0xd8140000 0 0x1c0000>;
+            no-map;
+        };
+        qtee-region@d8300000 {
+            reg = <0 0xd8300000 0 0x500000>;
+            no-map;
+        };
+        hwfence-shmem@e6440000 {
+            reg = <0 0xe6440000 0 0x2dd000>;
+            no-map;
+        };
+        trust-ui-vm-region@f3800000 {
+            reg = <0 0xf3800000 0 0x40ee000>;
+            no-map;
+        };
+        trust-ui-vm-dump@f78ee000 {
+            reg = <0 0xf78ee000 0 0x1000>;
+            no-map;
+        };
+        trust-ui-vm-qrtr@f78ef000 {
+            reg = <0 0xf78ef000 0 0x9000>;
+            no-map;
+        };
+        trust-ui-vm-vblk0-ring@f78f8000 {
+            reg = <0 0xf78f8000 0 0x4000>;
+            no-map;
+        };
+        trust-ui-vm-vblk1-ring@f78fc000 {
+            reg = <0 0xf78fc000 0 0x4000>;
+            no-map;
+        };
+        trust-ui-vm-swiotlb@f7900000 {
+            reg = <0 0xf7900000 0 0x100000>;
+            no-map;
+        };
+        oem-vm-vblk0-ring@f7afc000 {
+            reg = <0 0xf7afc000 0 0x4000>;
+            no-map;
+        };
+        oem-vm-swiotlb@f7b00000 {
+            reg = <0 0xf7b00000 0 0x100000>;
+            no-map;
+        };
+        oem-vm-region@f7c00000 {
+            reg = <0 0xf7c00000 0 0x4800000>;
+        };
+        llcc-lpi-region@ff800000 {
+            reg = <0 0xff800000 0 0x600000>;
+            no-map;
+        };
+    };
+};
+
+&cpu0 { status = "okay"; unixnu,cluster-type = "E"; };
+&cpu1 { status = "okay"; unixnu,cluster-type = "E"; };
+&cpu2 { status = "okay"; unixnu,cluster-type = "E"; };
+&cpu3 { status = "okay"; unixnu,cluster-type = "P"; };
+&cpu4 { status = "okay"; unixnu,cluster-type = "P"; };
+&cpu5 { status = "okay"; unixnu,cluster-type = "P"; };
+&cpu6 { status = "okay"; unixnu,cluster-type = "P"; };
+&cpu7 { status = "okay"; unixnu,cluster-type = "P"; };
+
+// No transfer of UFS, DPU or GPU ownership in this checkpoint.
+&ufs { status = "disabled"; };
+&ufsphy { status = "disabled"; };
+&gpu { status = "disabled"; };
+&gmu { status = "disabled"; };
+&gpu_smmu { status = "disabled"; };

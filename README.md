@@ -1,87 +1,51 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg">
-    <img alt="UniXNU" src="assets/logo-light.svg" width="200">
-  </picture>
-</p>
+# RedMagic 8 Pro+ · NX729J / SM8550
 
-<p align="center">
-  <a href="https://unixnu.com"><img alt="Documentation" src="https://img.shields.io/badge/docs-unixnu.com-2A5BD7?logo=readthedocs&logoColor=white"></a>
-  <a href="https://t.me/unixnu"><img alt="Telegram" src="https://img.shields.io/badge/Telegram-@unixnu-26A5E4?logo=telegram&logoColor=white"></a>
-  <a href="https://qun.qq.com/universal-share/share?ac=1&authKey=Pubz23DOCY76nxjlGuSms2zesk4jRvas4zrXJRYk7omf7CprXbGQigLEI%2BCoYR8D&busi_data=eyJncm91cENvZGUiOiIxMTI2MTE2NzU5IiwidG9rZW4iOiJwSHJsUDN1UnN2Vi8yM210TjJRbzBIcERmcUpyOS9lb0hHVVpadWdvVFdScVpSYUFLT1YzTk5TWC9mN2xWYmtIIiwidWluIjoiMzE1MTEwOTc0MSJ9&data=_cJgr-jX9yJ2-GXwVjRN5FOhDyk5B-HAfIk5LSunbW_XkkmKqNXbpH33wzP93J0p9DI1fbjgBUrUfTVhwDcxjg&svctype=4&tempid=h5_group_info"><img alt="QQ Group" src="https://img.shields.io/badge/QQ%20Group-join-12B7F5?logo=qq&logoColor=white"></a>
-  <a href="https://x.com/unixnu"><img alt="X" src="https://img.shields.io/badge/X-@unixnu-000000?logo=x&logoColor=white"></a>
-</p>
+16+512 机型的 UniXNU schema 2 重建版，先验证 iPadOS 17.7.11 / 21H461、XNU 10063.141.1、4 KiB 页。
+这是平台验证源码，不是刷机包。父提交 46add97d 保留旧版历史，旧版 launchd / Data 记录不代表本分支已启动。
+26 系列须另做 OS 配置和 ABI 验证。
 
-> **本仓库是 NX729J（努比亚红魔 8 Pro / 8 Pro+，SM8550）的设备移植分支。**
->
-> 状态（2026-11-17）：官方 bring-up 阶段 1–6 通过；阶段 7 四项判据过两项
-> （`launchd` 从根卷启动、Data 卷挂载），最好的一轮跑 **2354 秒、零崩溃**，
-> 但**显示服务仍无输出**，官方判据③④未通过。
->
-> 接手请先读 [docs/progress/](docs/progress/README.md)：启动台账（每次 `boot_id` 的字段与结论）、
-> 工作记录、交接与下一步。**要现成镜像和原始日志窗口**，直接下 Release
-> [`s7-handoff-2026-11-17`](https://github.com/2713385115/UniXNU-nx729j/releases/tag/s7-handoff-2026-11-17)
-> （5 颗可刷镜像 + 4 份 32 MiB SHLOG 窗口），清单与哈希见
-> [docs/progress/IMAGES.md](docs/progress/IMAGES.md)。
-> 下面这段文字来自上游 sheng 参考设备，不代表本分支。
+## 云构建
 
-# UniXNU-nx729j
+依据 [官方迁移指南](https://unixnu.com/zh/porting/migration)、[固件集成](https://unixnu.com/zh/porting/uefi-firmware)、
+[macOS runner](https://unixnu.com/zh/building) 和 [打包规范](https://unixnu.com/zh/porting/packaging)。
+设备仓库 Actions → NX729J 21H461 build；首次创建 port/nx729j-v2-21h461 分支触发一次。
+已有运行可用 Re-run jobs 重跑；workflow_dispatch 需要默认分支也有该工作流。
+macos-26 / Xcode 26，先核对 ADT 和输入，再独立构建 UEFI 与 XNU。结果和哈希写入运行摘要；不上传二进制。
+官方 templates/package.sh 原样保留，目前仅 --dry-run。未生成 boot.img。
 
-Device repository for the Xiaomi Pad 6S Pro (sheng, SM8550). It holds the board file, kernel defconfig, device scripts, drivers and package.
+## 重现
 
-🎉 **News:** The native Metal GPU driver is fully working on sheng. The render server composites the system UI through the Adreno 740, and listed processes get their own Metal devices.
+在同一父目录中准备 device（本仓库）、UniXNU/UniXNU 检出为 UniXNU、UniXNU/uefi-sheng 检出为 uefi。
+提交见 docs/pins.json。Python 3.11+、Git、dtc，其他依赖见 .github/workflows/package.yml。
 
-- [Documentation](https://unixnu.com)
-- [Device page](https://unixnu.com/devices/sheng)
-- [Porting guide](https://unixnu.com/porting/)
-- [Build](https://unixnu.com/building)
+~~~sh
+python3 UniXNU/unixnu defconfig nx729j_defconfig -D device
+python3 UniXNU/unixnu fetch sm8550 -D device
+python3 UniXNU/unixnu tree -D device
+python3 device/scripts/verify-host.py --unixnu UniXNU --uefi uefi
+python3 UniXNU/scripts/porting-record.py check --device device
+~~~
 
-Firmware: [uefi-sheng](https://github.com/UniXNU/uefi-sheng).
+若已初始化 Binaries 和 Silicium-ACPI，可在 verify-host.py 追加 --inputs uefi 核对 205 份文件。
+原厂 10.0.11 A 包仅本地检查，需要 libfdt；可用 --libfdt 指定动态库。
+只读 vendor_boot.img、dtbo.img、gpt_main0.bin、gpt_main4.bin。
 
-Build with the `unixnu` driver of [UniXNU](https://github.com/UniXNU/UniXNU). Clone both repositories with `--recurse-submodules`; `unixnu fetch` also updates the module submodules.
+~~~sh
+python3 device/scripts/verify-stock.py --unixnu UniXNU --uefi uefi --stock /path/to/stock
+~~~
 
-## Build
+stage-uefi.py 只用于全新可丢弃的固件检出，会规范四个源文件换行并应用补丁。云端编译入口：
 
-Run these commands from the UniXNU checkout. The device repository is `../UniXNU-sheng`.
+~~~sh
+python3 device/scripts/stage-uefi.py uefi
+python3 UniXNU/unixnu build firmware --target DEBUG -D device --uefi "$PWD/uefi"
+python3 UniXNU/unixnu build kernel -D device
+~~~
 
-```sh
-./unixnu defconfig sheng_defconfig -D ../UniXNU-sheng
-./unixnu fetch
-./unixnu ipsw fetch
-./unixnu build kernel
-./unixnu build package
-./unixnu build firmware --uefi ../uefi-sheng
-./unixnu build payload --unique-chip-id <hex> --trust-cache <bundle> --data-ramdisk <seed>
-./unixnu bootimg --uefi ../uefi-sheng --dtb <sheng.dtb>
-```
+## 证据范围
 
-The [device page](https://unixnu.com/devices/sheng#build) adds the userdata image and the Data seed growth commands. The platform seed, trust cache and Data seed are device inputs. Use `--owner-trust-cache <bundle>` for an owner-signed bundle.
-
-Without a Mac, run the kernel and userdata steps in the [macOS runner workflow](https://github.com/UniXNU/UniXNU/actions/workflows/macos.yml). The [build guide](https://unixnu.com/building#macos-runner) lists its inputs.
-
-## Device support
-
-The original iPadOS userland runs from the IPSW; the home screen and Settings are reached. This table records user-facing device support.
-
-| Feature | State | Notes |
-| --- | --- | --- |
-| Touch | ✅ | Novatek NT36532E |
-| Display | ✅ | |
-| UFS | ✅ | Native UFS root |
-| Wi-Fi | ❌ | |
-| Bluetooth | ❌ | |
-| Camera | ❌ | |
-| GPU | ✅ | Native Metal, GPU compositing, per-process devices and exported pipeline caches |
-| USB | ❌ | |
-| Audio | ❌ | |
-| Sensors | ❌ | |
-| Battery driver | ❌ | |
-| MiPPS | ❌ | |
-| Suspend and resume | ❌ | |
-
-✅ available, ⚠️ partial, ❌ not available. The GPU details are in the [Adreno 740 driver](https://unixnu.com/drivers/native-adreno) page.
-
-## License
-
-BSD-2-Clause-Patent. See [LICENSE](LICENSE).
+[硬件核对](docs/reference/nx729j-dtb-facts.md) · [主机报告](docs/host.json) · [原厂数据复核](docs/stock.json)。
+硬件 DTB 仅供生成 ADT，不能替代 ABL 固件 DTB。离线 ADT 用测试标识，不导出。
+启动参数 cpus=1。未启用 XNU UFS、GPU、显示、触控驱动或 Data 挂载。
+下一步核验 FD 容量、EFI 内存图、DarwinBoot 可用窗口、payload 和独立根卷位置。
+不按旧仓库偏移写 Android userdata，不提供 9008 写入脚本。

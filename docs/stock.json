@@ -1,0 +1,35 @@
+{
+  "scope": "static analysis; symbol export omitted; not a boot DTB",
+  "base_index": 2,
+  "overlay_index": 14,
+  "multivalue_symbols": 80,
+  "base_sha256": "889eff75ade590672bd74e318905011d5a2ced419dc08c95abf4a5101fa3a6b4",
+  "overlay_sha256": "db66478b141a5e0621f545ec40964fa3e875b52d0168e4b33b2658f04728e09d",
+  "fixed_regions": 42,
+  "zero_placeholders": 2,
+  "boot_slot_mib": 96,
+  "live_userdata_size_known": false,
+  "gpt_crc_ok": [
+    0,
+    4
+  ],
+  "touch": "goodix,brl-d SE4 0xa90000 CS0",
+  "modes": [
+    [
+      1116,
+      2480,
+      60
+    ],
+    [
+      1116,
+      2480,
+      90
+    ],
+    [
+      1116,
+      2480,
+      120
+    ]
+  ],
+  "axis_model": "16x clamped; offline"
+}

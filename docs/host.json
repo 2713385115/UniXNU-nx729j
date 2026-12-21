@@ -1,0 +1,20 @@
+{
+  "scope": "host-only",
+  "uefi_low_ram_descriptors": 35,
+  "firmware_paths": 205,
+  "firmware_blobs_checked": true,
+  "uefi_built": false,
+  "ramoops_negative_test": "pass",
+  "profile": "ipados-17.7.11-21H461",
+  "dtb_bytes": 6288,
+  "dtb_sha256": "276674a21af426151261decfb722681a51a1ccefbfcd3f4d816e35962b6f4a3f",
+  "test_adt_bytes": 13972,
+  "selected_components": 5,
+  "patch_count": 61,
+  "cpu_count": 8,
+  "reservations": 44,
+  "storage_enabled": false,
+  "firmware_patch": "validated on disposable copy",
+  "kernel_built": false,
+  "device_boot_tested": false
+}
