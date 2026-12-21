@@ -8,9 +8,9 @@ summary = "RedMagic 8 Pro+ 16+512；独立重建的 4K 平台验证分支，尚�
 
 [[area]]
 id = "configuration"
-status = "implemented"
+status = "host-verified"
 components = ["SoftwareAES"]
-paths = ["board.toml", "feeds.toml", "unixnu.lock", ".gitignore", ".gitattributes", ".gitmodules", ".github/**", "local.toml.example", "configs/**", "board.bringup.toml", "drivers/**", "kits/**", "package/**", "patches/xnu/**", "scripts/**", "docs/pins.json"]
+paths = ["board.toml", "feeds.toml", "unixnu.lock", ".gitignore", ".gitattributes", ".gitmodules", ".github/**", "local.toml.example", "configs/**", "board.bringup.toml", "drivers/**", "kits/**", "package/**", "patches/xnu/**", "scripts/**", "docs/pins.json", "\"CHECKLIST-*.md\"", "\"GUIDE-*.md\"", "\"STATUS-*.md\"", "patches/.gitkeep", "patches/stage7-wdt-keepalive.patch"]
 inputs = ["SM8550 + 21H461"]
 configuration = ["schema 2，4K，5 个组件"]
 procedure = ["选择 nx729j_defconfig，fetch sm8550，tree，运行 verify-host.py"]
@@ -18,7 +18,7 @@ findings = ["已核对 61 个有序补丁，旧驱动不参与组装"]
 completion = ["status 与输入一致"]
 limits = ["未证明 ABI 可启动"]
 next_action = ["在 macos-26 编译内核"]
-evidence = [{ kind = "source", reference = "docs/host.json", result = "已核对 61 个有序补丁，旧驱动不参与组装" }]
+evidence = [{ kind = "host", revision = "b27ab3560e809bd3bd919c407f3d706617fbf98e", command = "python3 device/scripts/verify-host.py --unixnu UniXNU --uefi uefi --inputs uefi", reference = "docs/host.json", result = "已核对 61 个有序补丁，旧驱动不参与组装" }]
 
 [[area]]
 id = "firmware"
@@ -32,11 +32,11 @@ findings = ["核对 205 个文件的 Git blob 及 DSC/FDF 引用"]
 completion = ["FD 大小匹配且进入加载器"]
 limits = ["未验证 FV 剩余空间"]
 next_action = ["检查 EDK II 编译和 FV 报告"]
-evidence = [{ kind = "source", reference = "docs/host.json", result = "核对 205 个文件的 Git blob 及 DSC/FDF 引用" }]
+evidence = [{ kind = "host", revision = "b27ab3560e809bd3bd919c407f3d706617fbf98e", command = "python3 device/scripts/verify-host.py --unixnu UniXNU --uefi uefi --inputs uefi", reference = "docs/host.json", result = "核对 205 个文件的 Git blob 及 DSC/FDF 引用" }]
 
 [[area]]
 id = "cpu"
-status = "implemented"
+status = "host-verified"
 components = ["ArmDTPlatform", "ArmCpu"]
 paths = ["dts/**"]
 inputs = ["SM8550 8 核和 PSCI"]
@@ -46,11 +46,11 @@ findings = ["8 个亲和值间隔 0x100，GICD 0x17100000、GICR 0x17180000"]
 completion = ["主核计时器正常后逐个开启副核"]
 limits = ["仅离线拓扑"]
 next_action = ["记录主核第一条计时器中断"]
-evidence = [{ kind = "source", reference = "docs/host.json", result = "8 个亲和值间隔 0x100，GICD 0x17100000、GICR 0x17180000" }]
+evidence = [{ kind = "host", revision = "b27ab3560e809bd3bd919c407f3d706617fbf98e", command = "python3 device/scripts/verify-host.py --unixnu UniXNU --uefi uefi --inputs uefi", reference = "docs/host.json", result = "8 个亲和值间隔 0x100，GICD 0x17100000、GICR 0x17180000" }]
 
 [[area]]
 id = "memory"
-status = "implemented"
+status = "host-verified"
 components = []
 paths = ["dts/**", "patches/uefi/**"]
 inputs = ["三段 DDR 与 MemoryMapLib"]
@@ -60,7 +60,7 @@ findings = ["原 DXE Heap 覆盖 2 MiB ramoops，已分割；另补 8 段"]
 completion = ["实际 EFI 映射与交接分配互不冲突"]
 limits = ["静态覆盖不等于内存所有权"]
 next_action = ["核验 EFI memory map 和 payload 占用"]
-evidence = [{ kind = "source", reference = "docs/host.json", result = "原 DXE Heap 覆盖 2 MiB ramoops，已分割；另补 8 段" }]
+evidence = [{ kind = "host", revision = "b27ab3560e809bd3bd919c407f3d706617fbf98e", command = "python3 device/scripts/verify-host.py --unixnu UniXNU --uefi uefi --inputs uefi", reference = "docs/host.json", result = "原 DXE Heap 覆盖 2 MiB ramoops，已分割；另补 8 段" }]
 
 [[area]]
 id = "storage"
@@ -74,7 +74,7 @@ findings = ["userdata 末端为模板占位，不能复用旧偏移"]
 completion = ["实际容量与独立目标范围确认"]
 limits = ["Android F2FS 使用中"]
 next_action = ["只读核对实时 GPT 和恢复备份"]
-evidence = [{ kind = "source", reference = "docs/stock.json", result = "userdata 末端为模板占位，不能复用旧偏移" }]
+evidence = [{ kind = "host", revision = "b27ab3560e809bd3bd919c407f3d706617fbf98e", command = "python3 device/scripts/verify-stock.py --unixnu UniXNU --uefi uefi --stock stock", reference = "docs/stock.json", result = "userdata 末端为模板占位，不能复用旧偏移" }]
 
 [[area]]
 id = "display"
@@ -88,7 +88,7 @@ findings = ["两份树均列出 1116×2480 三档刷新率"]
 completion = ["GOP 颜色、行宽与持续刷新实测"]
 limits = ["未读 GOP 实时信息"]
 next_action = ["核验 stride 和色序"]
-evidence = [{ kind = "source", reference = "docs/stock.json", result = "两份树均列出 1116×2480 三档刷新率" }]
+evidence = [{ kind = "host", revision = "b27ab3560e809bd3bd919c407f3d706617fbf98e", command = "python3 device/scripts/verify-stock.py --unixnu UniXNU --uefi uefi --stock stock", reference = "docs/stock.json", result = "两份树均列出 1116×2480 三档刷新率" }]
 
 [[area]]
 id = "input"
@@ -102,7 +102,7 @@ findings = ["SE4 0xa90000，并非旧文档 SE3"]
 completion = ["触点 ID、释放与边缘坐标实测"]
 limits = ["未启动 SPI"]
 next_action = ["核验供电和中断时序"]
-evidence = [{ kind = "source", reference = "docs/stock.json", result = "SE4 0xa90000，并非旧文档 SE3" }]
+evidence = [{ kind = "host", revision = "b27ab3560e809bd3bd919c407f3d706617fbf98e", command = "python3 device/scripts/verify-stock.py --unixnu UniXNU --uefi uefi --stock stock", reference = "docs/stock.json", result = "SE4 0xa90000，并非旧文档 SE3" }]
 
 [[area]]
 id = "gpu"
