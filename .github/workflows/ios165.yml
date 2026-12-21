@@ -110,6 +110,27 @@ jobs:
           for f in [p for p in sources if p.is_file()] + sorted(logs.glob('*.log'), key=lambda p: p.stat().st_mtime, reverse=True):
               lines = f.read_text(errors='replace').splitlines()
               diagnostic = re.compile(r'(?i)(?:(?<!\S)[^\s:]+:\d+(?::\d+)?:\s*(?:fatal )?error:|^(?:clang(?:\+\+)?|ld): (?:fatal )?error:|^Undefined symbols|No rule to make target)')
+              # Darwin ld places the actual names on the lines following the heading.
+              # Publish only symbol identifiers and object basenames, never raw paths.
+              if f.name == 'kernel.log' and any('Undefined symbols for architecture' in x for x in lines):
+                  missing = {}
+                  symbol = None
+                  for line in lines:
+                      if m := re.fullmatch(r'\s*"?([A-Za-z_.$][\w.$]{0,220})"?, referenced from:\s*', line):
+                          symbol = m[1]
+                          if re.search(r'(?i)secret|credential|token|password|authorization', symbol):
+                              symbol = None
+                          if symbol:
+                              missing.setdefault(symbol, [])
+                      elif not line.startswith((' ', '\t')):
+                          symbol = None
+                      elif symbol and (m := re.search(r'(?:/|\(|\s)([\w.-]{1,100}\.o)\)?\s*$', line)):
+                          if not re.search(r'(?i)secret|credential|token|password|authorization', m[1]):
+                              if m[1] not in missing[symbol] and len(missing[symbol]) < 3:
+                                  missing[symbol].append(m[1])
+                  names = [key + (' in ' + ', '.join(objs) if objs else '') for key,objs in missing.items()]
+                  for i in range(0, min(len(names), 40), 5):
+                      print('::error::arm64 undefined: ' + '; '.join(names[i:i+5]))
               errors = []
               for s in lines:
                   if not ('error:' in s or 'Undefined symbols' in s or 'No rule to make target' in s):
