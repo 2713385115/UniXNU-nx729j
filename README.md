@@ -1,7 +1,7 @@
 ## 当前分支：iOS 16.5 20F66 / iPhone X（iPhone10,6 / D221AP）（只做输入与构建适配验证）
 
 见 [20F66 说明](targets/ios-16.5-20F66/README.md) 和 [验证报告](targets/ios-16.5-20F66/qualification.json)。
-20F66 通过临时配置解析和 17 项有序补丁检查，第十轮定位到 task.c 未按 KPC 条件初始化 t_kpc，已更新第 16 项补丁，尚无启动结果。云端试编译使用 [ios165.yml](.github/workflows/ios165.yml)。以下 21H461 内容和 package.yml 仅作旧基线，不用于 16.5。
+20F66 通过临时配置解析和 18 项有序补丁检查，第十一轮在 pmap.c 缺失 sart.h，已加入上游非苹果平台 IOMMU 补丁，尚无启动结果。云端试编译使用 [ios165.yml](.github/workflows/ios165.yml)。以下 21H461 内容和 package.yml 仅作旧基线，不用于 16.5。
 
 ---
 

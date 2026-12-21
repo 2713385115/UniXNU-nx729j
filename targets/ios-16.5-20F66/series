@@ -9,6 +9,7 @@ arch:../../../patches/xnu/local-availability.patch
 arch:../../../patches/xnu/native-4k-bootstrap-capacity.patch
 arch:../../../patches/xnu/native-dt-panic-region.patch
 arch:../../../patches/xnu/non-apple-cache-monitor.patch
+arch:../../../patches/xnu/non-apple-iommu-bootstrap.patch
 arch:../../../patches/xnu/non-apple-pmap-field.patch
 source-machine-layer-8796.patch
 xcode26-auto-init-8796.patch

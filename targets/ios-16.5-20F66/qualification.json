@@ -38,6 +38,7 @@
     "native-4k-bootstrap-capacity": true,
     "native-dt-panic-region": true,
     "non-apple-cache-monitor": true,
+    "non-apple-iommu-bootstrap": true,
     "non-apple-pmap-field": true,
     "source-machine-layer": false
   },
@@ -52,6 +53,7 @@
     "native-4k-bootstrap-capacity",
     "native-dt-panic-region",
     "non-apple-cache-monitor",
+    "non-apple-iommu-bootstrap",
     "non-apple-pmap-field",
     "source-machine-layer-8796",
     "xcode26-auto-init-8796",
@@ -104,7 +106,7 @@
     "timer_hz": 19200000,
     "crypto_provider": "source",
     "original_aes_binding": false,
-    "planned_patch_count": 17,
+    "planned_patch_count": 18,
     "full_patch_series": false
   },
   "fat_negative_tests": 9,

@@ -5,7 +5,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CONFIG = tomllib.loads((HERE/'profile.toml.in').read_text(encoding='utf-8'))
 Q = CONFIG['qualification']
-SAMPLE = ['apple-only-cpu-tunables', 'architectural-timer-entry', 'armvirt-platform-personality', 'cxx-flag-dependencies', 'external-archive-dependencies', 'kernel-sdk-root', 'local-availability', 'native-4k-bootstrap-capacity', 'native-dt-panic-region', 'non-apple-cache-monitor', 'non-apple-pmap-field', 'source-machine-layer']
+SAMPLE = ['apple-only-cpu-tunables', 'architectural-timer-entry', 'armvirt-platform-personality', 'cxx-flag-dependencies', 'external-archive-dependencies', 'kernel-sdk-root', 'local-availability', 'native-4k-bootstrap-capacity', 'native-dt-panic-region', 'non-apple-cache-monitor', 'non-apple-iommu-bootstrap', 'non-apple-pmap-field', 'source-machine-layer']
 CLANG_PATCH = HERE/'xcode26-auto-init-8796.patch'
 UIO_PATCH = HERE/'xcode26-uio-stackbuf-8796.patch'
 RPC_PATCH = HERE/'xcode26-iig-iorpc-8796.patch'
@@ -403,6 +403,11 @@ def check_patches(u,x):
              rules.count(' -MJ $@.json ')==3 and rules.replace(' -MJ $@.json','')==pristine,
              'expect one compile record per assembly, C and C++ object')
         group.append(RECORD_PATCH.stem)
+        pmap=(root/'osfmk/arm/pmap/pmap.c').read_text()
+        for unit,flag in [('sart','XNU_MONITOR_ANS2_SART'),('uat','XNU_MONITOR_UAT_PPL')]:
+            for line in (f'#include <arm64/ppl/{unit}.h>',f'\t{unit}_bootstrap();'):
+                need(pmap.count(line)==1 and f'#if {flag}\n{line}\n#endif' in pmap,
+                     f'unexpected {unit} bootstrap guard: {line}')
         start=(root/'osfmk/arm64/start.s').read_text()
         need('!XNU_NATIVE_ARCH_TIMER' in start and '#if defined(APPLE_ARM64_ARCH_FAMILY)\n#include <arm64/tunables/tunables.s>' in start,'startup guards')
         machine=(root/'config/MASTER.arm64.bcm2837').read_text()
