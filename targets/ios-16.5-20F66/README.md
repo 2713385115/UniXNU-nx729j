@@ -52,7 +52,7 @@ python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink
 python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe
 ~~~
 
-工具链、组件和固定版本见工作流。check 对照主机报告检查 15 项有序补丁和源码版本；
+工具链、组件和固定版本见工作流。check 对照主机报告检查 16 项有序补丁和源码版本；
 output 检查 ARM64 原生 Mach-O、实际 XNU 提交和摘要。云端不取 IPSW，不上传二进制。
 本次只验证原生编译边界；即使通过也不等同于系统启动。qualification.json 始终只记录本地主机检查。
 
@@ -87,3 +87,11 @@ Xcode 26 生成的 OSObject.iig.cpp 引用 8796 没有的 IORPC::kernelContent�
 同步两个头文件的 KERNEL 专用字段，并在 8796 的两处内核构造路径传入现有 message。
 不改原有消息检查，不替换用户态结构。内核侧结构会扩大，限原生源码构建；
 与原厂 20F66 预编译驱动的接口兼容性未经验证，不能直接用于预链接。
+
+### 第五、六轮编译
+
+第五轮 50782169245 未获得运行器。[第六轮 50785049714](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50785049714)
+以相同源码重试，kperf_kpc.h:43、45 报 KPC_MAX_COUNTERS 未定义。
+8796 的 sample.h 按 KPC 选择字段，但部分采样、日志、AST 和上下文切换代码没有对应判断。
+第 16 项补丁保留 KPERF 和普通 AST，KPC 关闭时不引用硬件计数器，不支持的 PMC 请求返回 ENOTSUP。
+没有为 SM8550 假设苹果计数器数目。验证脚本仅比较补丁条件段，不代表完整编译。

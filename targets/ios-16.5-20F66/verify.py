@@ -11,6 +11,9 @@ UIO_PATCH = HERE/'xcode26-uio-stackbuf-8796.patch'
 RPC_PATCH = HERE/'xcode26-iig-iorpc-8796.patch'
 RPC_HEADERS = ('iokit/DriverKit/IORPC.h','iokit/IOKit/IORPC.h')
 RPC_SERVER = 'iokit/Kernel/IOUserServer.cpp'
+KPC_PATCH = HERE/'kperf-without-kpc-8796.patch'
+KPC_FILES = ('osfmk/kperf/kperf_kpc.h','osfmk/kperf/kperf_kpc.c','osfmk/kperf/action.c',
+             'osfmk/arm64/pcb.c','osfmk/kern/sched_prim.c')
 REPLACED = {"apple-only-cpu-tunables", "external-archive-dependencies", "source-machine-layer"}
 
 
@@ -37,7 +40,7 @@ def stage_probe(root,probe):
     patchdir=target/'patches/xnu'
     patchdir.mkdir(parents=True)
     shutil.copyfile(HERE/'series',patchdir/'series')
-    for patch in (CLANG_PATCH,UIO_PATCH,RPC_PATCH):
+    for patch in (CLANG_PATCH,UIO_PATCH,RPC_PATCH,KPC_PATCH):
         shutil.copyfile(patch,patchdir/patch.name)
     for key in SAMPLE:
         if key in REPLACED:
@@ -101,7 +104,7 @@ def resolve_board(u,soc):
             flags=kernel.xnu_env(ctx)
             env=kernel.version_env({},ctx)
             order=[p.stem for p in patches.plan(ctx,{})]
-            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[CLANG_PATCH.stem,UIO_PATCH.stem,RPC_PATCH.stem],'patches.plan order')
+            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[CLANG_PATCH.stem,UIO_PATCH.stem,RPC_PATCH.stem,KPC_PATCH.stem],'patches.plan order')
             sources,_=feeds.read_sources(ctx)
         need(ctx.board['board']['os_profile']==name and ctx.board['soc']['name']=='sm8550','profile selection')
         need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','OS identity')
@@ -296,7 +299,7 @@ def check_patches(u,x):
     upstream = {Path(line).stem:u/'patches/xnu'/Path(line).name
                 for line in series if Path(line).stem in SAMPLE}
     need(list(upstream)==SAMPLE,'Unexpected patch order')
-    files = {*RPC_HEADERS,RPC_SERVER,'bsd/sys/uio_internal.h','makedefs/MakeInc.def','config/MASTER.arm64.bcm2837','pexpert/pexpert/arm64/BCM2837.h'}
+    files = {*KPC_FILES,*RPC_HEADERS,RPC_SERVER,'bsd/sys/uio_internal.h','makedefs/MakeInc.def','config/MASTER.arm64.bcm2837','pexpert/pexpert/arm64/BCM2837.h'}
     for patch in upstream.values():
         data = patch.read_bytes().replace(b'\r\n',b'\n')
         need(data == git(u,'show','HEAD:'+patch.relative_to(u).as_posix()), 'Not pristine: '+patch.name)
@@ -358,17 +361,40 @@ def check_patches(u,x):
              new.replace(', .kernelContent = message','').replace('\trpc.kernelContent = message;\n','')==server,
              'expected only two kernel dispatch initializers')
         group.append(RPC_PATCH.stem)
+        before_kpc = [(root/k).read_text() for k in KPC_FILES]
+        need(apply(KPC_PATCH,True) and apply(KPC_PATCH,False),'KPERF without KPC')
+        # Compare only the new conditional sections; do not interpret other C macros.
+        for k,original in zip(KPC_FILES,before_kpc):
+            updated=(root/k).read_text()
+            guard=r'^#if KPC /\* hardware counters \*/\n(.*?)^#endif /\* KPC \*/\n'
+            reject=r'^#if !KPC\n(.*?)^#endif /\* !KPC \*/\n\n'
+            def select(text,enabled):
+                text=re.sub(reject,'' if enabled else r'\1',text,flags=re.M|re.S)
+                return re.sub(guard,r'\1' if enabled else '',text,flags=re.M|re.S)
+            need(select(updated,True)==original,'KPC-enabled path drift: '+k)
+            off=select(updated,False)
+            need(not re.search(r'\bkpc_\w+|kpcdata|kperf_kpc_\w+_(?:sample|log)',off),
+                 'unguarded KPC use: '+k)
+            if k.endswith('kperf_kpc.h'):
+                need('counterv[' not in off and 'configv[' not in off,'KPC arrays exposed')
+            if k.endswith('kperf_kpc.c'):
+                need('kperf_thread_ast_handler(thread);' in off and 'thread->kperf_ast = 0;' in off,
+                     'missing ordinary kperf AST')
+            if k.endswith('/action.c'):
+                need('SAMPLER_PMC_THREAD | SAMPLER_PMC_CPU | SAMPLER_PMC_CONFIG' in off
+                     and 'return ENOTSUP;' in off,'unsupported hardware samplers')
+        group.append(KPC_PATCH.stem)
         start=(root/'osfmk/arm64/start.s').read_text()
         need('!XNU_NATIVE_ARCH_TIMER' in start and '#if defined(APPLE_ARM64_ARCH_FAMILY)\n#include <arm64/tunables/tunables.s>' in start,'startup guards')
         machine=(root/'config/MASTER.arm64.bcm2837').read_text()
-        need('nos_arm_asm nos_arm_pmap' in machine and 'kperf kpc' not in machine,'machine options')
+        need('nos_arm_asm nos_arm_pmap' in machine and 'config_serial_kdp kperf ]' in machine and 'kperf kpc' not in machine,'machine options')
         rule = '$(TARGET)/$(KERNEL_FILE_NAME).unstripped: $(XNU_EXTERNAL_KERNEL_ARCHIVES)'
         need((root/'makedefs/MakeInc.kernel').read_text().count(rule)==1,'Bad relink rule')
         need((root/'config/MASTER.arm64.bcm2837').is_file() and
              (root/'pexpert/pexpert/arm64/BCM2837.h').is_file(),'Missing prior BCM2837 support')
     return dict(public_xnu_candidate=CONFIG['os']['xnu_version'],source_matches_shipped_version=False,
                 independently_applicable=base,ordered_apply_only=group,zero_init_preserved=True,
-                iorpc_native_only=True,prelinked_abi_verified=False)
+                kperf=True,kpc=False,iorpc_native_only=True,prelinked_abi_verified=False)
 
 
 if __name__ == '__main__':

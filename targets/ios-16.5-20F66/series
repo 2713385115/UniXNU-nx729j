@@ -14,3 +14,4 @@ source-machine-layer-8796.patch
 xcode26-auto-init-8796.patch
 xcode26-uio-stackbuf-8796.patch
 xcode26-iig-iorpc-8796.patch
+kperf-without-kpc-8796.patch

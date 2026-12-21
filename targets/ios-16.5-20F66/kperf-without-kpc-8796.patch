@@ -1,0 +1,135 @@
+--- a/osfmk/kperf/kperf_kpc.h
++++ b/osfmk/kperf/kperf_kpc.h
+@@ -35,6 +35,7 @@
+ 
+ void kperf_kpc_thread_ast(thread_t thread);
+ 
++#if KPC /* hardware counters */
+ /* KPC sample data */
+ struct kpcdata {
+ 	int      curcpu;
+@@ -50,5 +51,6 @@
+ void kperf_kpc_thread_log(const struct kpcdata *);
+ void kperf_kpc_cpu_log(const struct kpcdata *);
+ void kperf_kpc_config_log(const struct kpcdata *);
++#endif /* KPC */
+ 
+ #endif /* __KPERF_KPC_H__ */
+--- a/osfmk/kperf/kperf_kpc.c
++++ b/osfmk/kperf/kperf_kpc.c
+@@ -35,16 +35,21 @@
+ #include <kperf/context.h>
+ #include <kperf/pet.h>
+ #include <kperf/kperf_kpc.h>
++#if KPC /* hardware counters */
+ #include <kern/kpc.h> /* kpc_cswitch_context, kpc_threads_counting */
++#endif /* KPC */
+ 
+ void
+ kperf_kpc_thread_ast(thread_t thread)
+ {
++#if KPC /* hardware counters */
+ 	kpc_thread_ast_handler(thread);
++#endif /* KPC */
+ 	kperf_thread_ast_handler(thread);
+ 	thread->kperf_ast = 0;
+ }
+ 
++#if KPC /* hardware counters */
+ void
+ kperf_kpc_thread_sample(struct kpcdata *kpcd, int sample_config)
+ {
+@@ -160,3 +165,4 @@
+ {
+ 	kperf_kpc_log(PERF_KPC_DATA_THREAD, PERF_KPC_DATA_THREAD32, kpcd);
+ }
++#endif /* KPC */
+--- a/osfmk/kperf/action.c
++++ b/osfmk/kperf/action.c
+@@ -290,11 +290,13 @@
+ 		}
+ 	}
+ 
++#if KPC /* hardware counters */
+ 	if (sample_what & SAMPLER_PMC_THREAD) {
+ 		kperf_kpc_thread_sample(&(sbuf->kpcdata), sample_what);
+ 	} else if (sample_what & SAMPLER_PMC_CPU) {
+ 		kperf_kpc_cpu_sample(&(sbuf->kpcdata), sample_what);
+ 	}
++#endif /* KPC */
+ 
+ log_sample:
+ 	/* lookup the user tag, if any */
+@@ -365,6 +367,7 @@
+ 		}
+ 	}
+ 
++#if KPC /* hardware counters */
+ 	if (sample_what & SAMPLER_PMC_CONFIG) {
+ 		kperf_kpc_config_log(&(sbuf->kpcdata));
+ 	}
+@@ -373,6 +376,7 @@
+ 	} else if (sample_what & SAMPLER_PMC_CPU) {
+ 		kperf_kpc_cpu_log(&(sbuf->kpcdata));
+ 	}
++#endif /* KPC */
+ 
+ log_sample_end:
+ 	BUF_DATA(PERF_GEN_EVENT | DBG_FUNC_END, sample_what, on_idle_thread ? 1 : 0);
+@@ -592,6 +596,12 @@
+ 		return EINVAL;
+ 	}
+ 
++#if !KPC
++	if (samplers & (SAMPLER_PMC_THREAD | SAMPLER_PMC_CPU | SAMPLER_PMC_CONFIG)) {
++		return ENOTSUP;
++	}
++#endif /* !KPC */
++
+ 	/* disallow both CPU and thread counters to be sampled in the same
+ 	 * action */
+ 	if ((samplers & SAMPLER_PMC_THREAD) && (samplers & SAMPLER_PMC_CPU)) {
+--- a/osfmk/arm64/pcb.c
++++ b/osfmk/arm64/pcb.c
+@@ -41,7 +41,9 @@
+ #include <kern/mach_param.h>
+ #include <kern/spl.h>
+ #include <kern/machine.h>
++#if KPC /* hardware counters */
+ #include <kern/kpc.h>
++#endif /* KPC */
+ 
+ #if MONOTONIC
+ #include <kern/monotonic.h>
+@@ -180,7 +182,9 @@
+ 		panic("machine_switch_context");
+ 	}
+ 
++#if KPC /* hardware counters */
+ 	kpc_off_cpu(old);
++#endif /* KPC */
+ 
+ 	machine_switch_pmap_and_extended_context(old, new);
+ 
+@@ -516,7 +520,9 @@
+ 	}
+ #endif
+ 
++#if KPC /* hardware counters */
+ 	kpc_off_cpu(old);
++#endif /* KPC */
+ 
+ 	stack = machine_stack_detach(old);
+ #if CONFIG_STKSZ
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -121,7 +121,9 @@
+ 
+ #include <sys/kdebug.h>
+ #include <kperf/kperf.h>
++#if KPC /* hardware counters */
+ #include <kern/kpc.h>
++#endif /* KPC */
+ #include <san/kasan.h>
+ #include <kern/pms.h>
+ #include <kern/host.h>

@@ -82,7 +82,10 @@ jobs:
           logs = Path('UniXNU/out/nx729j/ios-16.5-20F66/nx729j/logs')
           for f in sorted(logs.glob('*.log'), key=lambda p: p.stat().st_mtime, reverse=True):
               lines = f.read_text(errors='replace').splitlines()
-              errors = [s for s in lines if re.search(r'(?i)(?:fatal )?error:|undefined symbols|no rule to make target',s)]
+              diagnostic = re.compile(r'(?i)(?:[^\s:]+:\d+(?::\d+)?:\s*(?:fatal )?error:|^(?:clang(?:\+\+)?|ld): (?:fatal )?error:|^Undefined symbols|No rule to make target)')
+              errors = [s[m.start():] for s in lines if (m := diagnostic.search(s))]
+              if not errors:
+                  errors = [s for s in lines if re.match(r'^(?:ld: |make(?:\[\d+\])?: \*\*\* )',s)]
               if errors:
                   for error in list(dict.fromkeys(errors))[:6]:
                       msg = error[:480].replace('%','%25').replace('::',': :')
