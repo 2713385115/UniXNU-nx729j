@@ -261,3 +261,22 @@ iig-pins.json 固定所有输入及顺序应用两项补丁后的 LF 源文件�
 拒绝生成实现出现 kernelContent，并要求 OSObject 实现使用 IORPCMessageFromMach。
 预链接前比较三个源文件与 XNU Git 原文，分别检查 KERNEL 与非 KERNEL 的结构长度、对齐和字段偏移。
 这些是静态检查，不代表已验证原厂组件的调用行为或可启动性。
+
+### 单独构建 20F66 配置下的 NX729J UEFI
+
+本分支提交前缀 `[firmware-20f66] ` 只启动固件作业。按 [UniXNU 固件文档](https://unixnu.com/zh/porting/uefi-firmware)
+在新的检出执行上面 stage、defconfig 和 check，使用工作流所列 CLANGPDB 工具。
+probe 默认不携带设备脚本或固定文件清单，因此构建前只补齐两项预检输入：
+
+~~~sh
+mkdir probe/docs probe/scripts
+cp device/docs/pins.json probe/docs/
+cp device/scripts/check-nx729j-firmware.py probe/scripts/
+python3 device/scripts/stage-uefi.py uefi
+python3 UniXNU/unixnu build firmware -D probe --os ios-16.5-20F66 --uefi "$PWD/uefi" --target DEBUG
+python3 device/targets/ios-16.5-20F66/check_fv.py uefi
+~~~
+
+静态检查限本机型 FDF 布局：3 MiB FD 外卷及其 FV_IMAGE 记录，另查独立 FVMAIN.Fv 的
+UniXNU、UniXNUDxe、UniXNURamDiskDxe、DarwinBoot 四个 FFS 文件标识与类型。
+不从 FD 解压核验内卷，不推断启动成功。无系统卷、payload、刷写或产物上传。

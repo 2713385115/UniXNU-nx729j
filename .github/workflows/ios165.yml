@@ -192,3 +192,104 @@ jobs:
                   break
           PY
           fi
+
+  firmware:
+    if: startsWith(github.event.head_commit.message, '[firmware-20f66] ') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_UPGRADE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: device
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: UniXNU/UniXNU
+          ref: 733ec93c4b6e41e9b08eef71c7062a9f4758418f
+          path: UniXNU
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: UniXNU/uefi-sheng
+          ref: f8cd5789f33614fabee0901fbb512b050efbaa58
+          path: uefi
+          persist-credentials: false
+      - name: Install CLANGPDB toolchain for AARCH64 firmware
+        run: |
+          set -euo pipefail
+          missing=()
+          for formula in llvm lld dtc; do
+            if [[ -z "$(brew list --versions "$formula" 2>/dev/null)" ]]; then
+              missing+=("$formula")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            brew install "${missing[@]}"
+          fi
+          mkdir uefi-tools
+          for tool in clang llvm-lib llvm-rc llvm-objcopy llvm-nm; do
+            ln -s "$(brew --prefix llvm)/bin/$tool" "uefi-tools/$tool"
+          done
+          ln -s "$(brew --prefix lld)/bin/lld-link" uefi-tools/lld-link
+          echo "CLANG_BIN=$PWD/uefi-tools/" >> "$GITHUB_ENV"
+          uefi-tools/clang --version
+          uefi-tools/lld-link --version
+      - name: Install Python build dependencies
+        run: |
+          set -euo pipefail
+          python3 -m pip install 'kconfiglib==14.1.0' tomli-w zstandard
+      - name: Stage isolated iPhone X profile
+        run: |
+          set -euo pipefail
+          python3 UniXNU/scripts/porting-record.py check --device device
+          for path in drivers/ArmCpu drivers/ArmDTPlatform drivers/DarwinBoot drivers/SoftwareAES kits/XnuPrelink; do
+            git -C UniXNU config --add submodule.active "$path"
+          done
+          git -C UniXNU submodule update --init --recursive
+          python3 device/targets/ios-16.5-20F66/cloud.py stage --unixnu UniXNU --board probe
+          python3 UniXNU/unixnu defconfig nx729j_defconfig -D probe --os ios-16.5-20F66
+          python3 device/targets/ios-16.5-20F66/cloud.py check --unixnu UniXNU --board probe
+      - name: Stage NX729J preflight in disposable 20F66 board
+        run: |
+          set -euo pipefail
+          mkdir probe/docs probe/scripts
+          cp device/docs/pins.json probe/docs/
+          cp device/scripts/check-nx729j-firmware.py probe/scripts/
+          python3 device/scripts/stage-uefi.py uefi
+      - name: Build NX729J DEBUG firmware only
+        id: fd
+        run: |
+          set -euo pipefail
+          python3 UniXNU/unixnu build firmware -D probe --os ios-16.5-20F66 --uefi "$PWD/uefi" --target DEBUG
+      - name: Verify FD and uncompressed FVMAIN (no payload or boot image)
+        run: python3 device/targets/ios-16.5-20F66/check_fv.py uefi
+      - name: Identify failed firmware stage
+        if: failure() && steps.fd.outcome == 'failure'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          logs = Path('UniXNU/out/nx729j/ios-16.5-20F66/nx729j/logs')
+          for name in ('firmware', 'basetools', 'firmware-preflight'):
+              path = logs/(name+'.log')
+              if path.is_file():
+                  print('::error::Last firmware stage: '+name)
+                  for line in path.read_text(errors='replace').splitlines():
+                      if re.search(r'(?i)error(?: [A-Z0-9]{4})?:|^FAIL:|No such file|No rule to make', line):
+                          print('::error::'+re.sub(r'[^a-zA-Z0-9 _+.,:=-]', ' ', line)[:200])
+                          break
+                  break
+          else:
+              print('::error::Firmware stopped before preflight; inspect dependency and toolchain setup')
+          PY
