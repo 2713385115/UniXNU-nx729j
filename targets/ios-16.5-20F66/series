@@ -1,0 +1,13 @@
+# 8796 build/platform probe only; paths relative to the staged OS profile.
+apple-only-cpu-tunables-8796.patch
+arch:../../../patches/xnu/architectural-timer-entry.patch
+arch:../../../patches/xnu/armvirt-platform-personality.patch
+arch:../../../patches/xnu/cxx-flag-dependencies.patch
+external-archive-dependencies-8796.patch
+arch:../../../patches/xnu/kernel-sdk-root.patch
+arch:../../../patches/xnu/local-availability.patch
+arch:../../../patches/xnu/native-4k-bootstrap-capacity.patch
+arch:../../../patches/xnu/native-dt-panic-region.patch
+arch:../../../patches/xnu/non-apple-cache-monitor.patch
+arch:../../../patches/xnu/non-apple-pmap-field.patch
+source-machine-layer-8796.patch

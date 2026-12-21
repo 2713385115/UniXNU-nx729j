@@ -5,7 +5,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CONFIG = tomllib.loads((HERE/'profile.toml.in').read_text(encoding='utf-8'))
 Q = CONFIG['qualification']
-SAMPLE = ['bcm2837-machine-config', 'local-availability', 'cxx-flag-dependencies', 'external-archive-dependencies', 'apple-only-cpu-tunables', 'non-apple-cache-monitor', 'native-4k-bootstrap-capacity', 'native-dt-panic-region', 'no-apple-cpu-counters', 'arm64-aff2-mpidr-and-16cpus']
+SAMPLE = ['apple-only-cpu-tunables', 'architectural-timer-entry', 'armvirt-platform-personality', 'cxx-flag-dependencies', 'external-archive-dependencies', 'kernel-sdk-root', 'local-availability', 'native-4k-bootstrap-capacity', 'native-dt-panic-region', 'non-apple-cache-monitor', 'non-apple-pmap-field', 'source-machine-layer']
+REPLACED = {"apple-only-cpu-tunables", "external-archive-dependencies", "source-machine-layer"}
 
 
 def need(ok, message):
@@ -15,6 +16,128 @@ def need(ok, message):
 
 def git(repo, *args):
     return subprocess.check_output(['git','-C',str(repo),*args])
+
+
+def resolve_board(u,soc):
+    """Resolve the full OS name without installing a new OS in the user's checkout."""
+    import shutil
+    from unittest.mock import patch
+    from unixnu import config, cli, kernel, feeds, patches
+    device=HERE.parents[1]
+    name=CONFIG['os']['name']
+    with tempfile.TemporaryDirectory() as tmp:
+        root=Path(tmp)
+        target=root/'profiles/os'/name
+        target.joinpath('configs').mkdir(parents=True)
+        shutil.copyfile(HERE/'profile.toml.in',target/'profile.toml')
+        shutil.copyfile(HERE/'ios.config',target/'configs/ios.config')
+        for rel in ('feeds.toml','profiles/arch/arm64/profile.toml','profiles/arch/arm64/configs/common.config'):
+            (root/rel).parent.mkdir(exist_ok=True,parents=True)
+            shutil.copyfile(u/rel,root/rel)
+        patchdir=target/'patches/xnu'
+        patchdir.mkdir(parents=True)
+        shutil.copyfile(HERE/'series',patchdir/'series')
+        (root/'patches/xnu').mkdir(parents=True)
+        for key in SAMPLE:
+            if key in REPLACED:
+                src=HERE/(key+'-8796.patch')
+                shutil.copyfile(src,patchdir/src.name)
+            else:
+                src=u/'patches/xnu'/(key+'.patch')
+                shutil.copyfile(src,root/'patches/xnu'/src.name)
+        probe=root/'device'
+        (probe/'configs').mkdir(parents=True)
+        defconfig='nx729j_defconfig'
+        for rel in ('feeds.toml','configs/'+defconfig):
+            shutil.copyfile(device/rel,probe/rel)
+        # Exclude legacy payload, package and root volume identifiers from the OS probe.
+        text=(device/'board.toml').read_text().split('[payload]')[0]
+        text=text.replace('ipados-17.7.11-21H461',name).replace('os:configs/ipados.config','os:configs/ios.config')
+        text,n=re.subn(r'patch_series = \[.*?\]', 'patch_series = ["os:patches/xnu/series"]',text,flags=re.S)
+        need(n==1 and '21H461' not in text,'legacy OS selection')
+        chip=config.load_toml(device/'board.toml')['payload']['adt']['chip_id']
+        need(chip=='207','SM8550 chip ID')
+        text+='\n[payload.adt]\nchip_id = "'+chip+'"\n'
+        (probe/'board.toml').write_text(text,encoding='utf-8')
+        args=cli.parser().parse_args(['defconfig',defconfig,'-D',str(probe),'--os',name,
+                                      '--local-module','soc:sm8550='+str(soc),'--out',str(root/'out')])
+        with patch.object(config,'ROOT',root):
+            ctx=config.Context(args)
+            cli.cmd_defconfig(ctx)
+            flags=kernel.xnu_env(ctx)
+            env=kernel.version_env({},ctx)
+            order=[p.stem for p in patches.plan(ctx,{})]
+            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE],'patches.plan order')
+            sources,_=feeds.read_sources(ctx)
+        need(ctx.board['board']['os_profile']==name and ctx.board['soc']['name']=='sm8550','profile selection')
+        need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','OS identity')
+        need(sources[('refer','xnu')]['commit']==CONFIG['os']['xnu_revision'],'resolved XNU feed')
+        expect={'XNU_ARCH':'arm64','XNU_TARGET':'ios','IOS_VERSION':'16.5','IPSW_BUILD':'20F66',
+                'XNU_COMMIT':CONFIG['os']['xnu_revision'],'XNU_DARWIN':'22.5.0',
+                'DRIVERKIT_TAG':'xnu-8796.121.2','TRUSTCACHE_TAG':'xnu-8796.121.2'}
+        for key,value in expect.items():
+            need(env['UNIXNU_'+key]==value,'build variable '+key)
+        need(config.active_page_size(ctx)==4096,'page size')
+        for key in ('ARMCPU','ARM_DT_PLATFORM','NATIVE_ARCH_TIMER'):
+            need(flags['XNU_'+key]=='1',key)
+        for key in ('NATIVE_ADRENO','NATIVE_UFS','OWNER_DATA_MOUNT'):
+            need(flags['XNU_'+key]=='0',key)
+        return ctx.board,dict(name=name,source_environment=expect,page_size=4096,
+                              timer_hz=19200000,planned_patch_count=len(order),full_patch_series=False)
+
+
+def arm64_slice(blob):
+    need(len(blob) >= 8, 'Short FAT header')
+    magic, count = struct.unpack_from('>II', blob)
+    end = 8 + count * 20
+    need(magic == 0xcafebabe and 0 < count <= 64 and end <= len(blob), 'Bad FAT table')
+    ranges, selected = [], []
+    for i in range(count):
+        cpu, sub, offset, size, align = struct.unpack_from('>5I', blob, 8 + 20*i)
+        need(end <= offset and 32 <= size <= len(blob)-offset, 'Bad FAT range')
+        need(align <= 31 and offset % (1 << align) == 0, 'Bad FAT alignment')
+        need(all(offset+size <= a or offset >= b for a,b in ranges), 'FAT overlap')
+        ranges.append((offset,offset+size))
+        if (cpu,sub) == (0x100000c,0):
+            selected.append((offset,size))
+    need(len(selected) == 1, 'Expected unique plain arm64 slice')
+    start,size = selected[0]
+    need(struct.unpack_from('<4I',blob,start) == (0xfeedfacf,0x100000c,0,2), 'Expected arm64 MH_EXECUTE')
+    return blob[start:start+size]
+
+
+def test_fat():
+    head = struct.pack('<8I',0xfeedfacf,0x100000c,0,2,0,0,0,0)
+    def fat(*entries):
+        return struct.pack('>2I',0xcafebabe,len(entries))+b''.join(
+            struct.pack('>5I',0x100000c,*e) for e in entries)+head*len(entries)
+    good = fat((0,28,32,0))
+    need(arm64_slice(good)==head, 'slice selection')
+    bad = [good[:7],good[:26],good[:-1],fat((0,24,32,0)),fat((0,28,32,4)),
+           fat((2,28,32,0)),fat((0,48,32,0),(0,80,32,0)),
+           fat((2,48,32,0),(0,48,32,0)),good[:40]+struct.pack('<I',12)+good[44:]]
+    for test in bad:
+        try:
+            arm64_slice(test)
+        except ValueError:
+            continue
+        raise AssertionError('Invalid FAT accepted')
+    return len(bad)
+
+
+def prelink_metadata(raw):
+    from native_prelink import macho, backed_offset, unserialize_xml
+    segments = macho(raw)['segments']
+    required = {'__PRELINK_INFO','__PRELINK_TEXT','__PLK_TEXT_EXEC','__PLK_DATA_CONST','__PRELINK_DATA'}
+    need(required <= {s['name'] for s in segments if s['filesize']}, 'Missing merged segments')
+    info, = [s for s in segments if s['name']=='__PRELINK_INFO']
+    at = backed_offset(segments,info['va'],info['filesize'],len(raw))
+    entries = unserialize_xml(raw[at:at+info['filesize']])['_PrelinkInfoDictionary']
+    versions = {e['CFBundleIdentifier']:e.get('CFBundleVersion') for e in entries}
+    need(len(entries)==len(versions),'Duplicate bundle')
+    required = ['com.apple.filesystems.apfs','com.apple.driver.AppleARMPlatform'] + [
+        'com.apple.iokit.'+k for k in ('IOHIDFamily','IOSurface','IOStorageFamily','IOGPUFamily','IOMobileGraphicsFamily')]
+    return dict(prelink_entries=len(entries),bundles={k:versions[k] for k in required},prelinked=False)
 
 
 def verify_cache(manifest, im4p):
@@ -31,11 +154,9 @@ def verify_cache(manifest, im4p):
     need(hashlib.sha384(im4p).digest() == expected, 'KernelCache manifest digest mismatch')
     packed = im4p_payload(im4p)
     need(packed[:4] == b'bvx2','Expected LZFSE')
-    raw = lzfse.decompress(packed)
+    raw = arm64_slice(lzfse.decompress(packed))
     digest = hashlib.sha256(raw).hexdigest()
     need(digest == CONFIG['kernel']['prelink']['kernelcache_sha256'], 'Wrong Mach-O hash')
-    magic,cpu,subtype,kind = struct.unpack_from('<4I',raw)
-    need((magic,cpu,subtype&0xffffff,kind)==(0xfeedfacf,0x100000c,2,12), 'Not arm64e MH_FILESET')
     lines = set(re.findall(rb'Darwin Kernel Version [ -~]{10,240}',raw))
     need(len(lines)==1,'Ambiguous kernel build')
     banner = lines.pop().decode('ascii')
@@ -43,7 +164,7 @@ def verify_cache(manifest, im4p):
          banner.endswith('xnu-'+Q['shipped_kernel']), 'Unexpected Darwin kernel')
     return dict(product=source.config['product'],build=source.config['build'],banner=banner,
                 kernelcache_sha256=digest,kernel_bytes=len(raw),im4p_sha384=expected.hex(),
-                arch='arm64e',full_ipsw_verified=False)
+                arch='arm64',format='MH_EXECUTE',full_ipsw_verified=False,**prelink_metadata(raw))
 
 
 def read_apple(tree):
@@ -73,12 +194,12 @@ def read_apple(tree):
     if any(tree[at:]):raise ValueError('trailing bytes')
     return nodes
 
-def check_tree(manifest, image, hardware):
+def check_tree(manifest, image, hardware, board):
     from unixnu import devicetree
     from unixnu.ipsw import im4p_payload
     import lzfse
     identity, = [item for item in plistlib.loads(manifest)['BuildIdentities']
-                 if item['Info']['RestoreBehavior']=='Erase' and item['Info']['DeviceClass']=='d74ap']
+                 if item['Info']['RestoreBehavior']=='Erase' and item['Info']['DeviceClass']==CONFIG['ipsw']['device_class']]
     need(hashlib.sha384(image).digest()==identity['Manifest']['DeviceTree']['Digest'],'DeviceTree digest')
     original=read_apple(lzfse.decompress(im4p_payload(image)))
     for section,path in [('root','/device-tree'),('product','/device-tree/product')]:
@@ -86,17 +207,23 @@ def check_tree(manifest, image, hardware):
             need(original[path][key].split(b'\0')[0]==string.encode(), 'Apple DT '+key)
     previous=json.loads((HERE.parents[1]/'docs/host.json').read_bytes())
     need(hashlib.sha256(hardware.read_bytes()).hexdigest()==previous['dtb_sha256'],'unexpected board DTB')
-    # OS identity from D74AP, I/O solely from NX729J. No deployable ADT is written.
-    fixture=devicetree.generate(hardware,CONFIG)
+    # OS identity from the selected IPSW, I/O solely from NX729J. No deployable ADT is written.
+    fixture=devicetree.generate(hardware,board,unique_chip_id='1')
     tree=read_apple(fixture)
+    chosen=tree['/device-tree/chosen']
+    need(chosen['chip-id']==struct.pack('<I',519) and 'root-matching' not in chosen,'stale ADT')
     root=tree['/device-tree']
-    need(root['compatible'].split(b'\0')[:3]==[b'D74AP',b'nubia,nx729j',b'qcom,sm8550'],'wrong hardware')
-    need(root['model']==b'iPhone15,3\0','wrong model')
+    need(root['compatible'].split(b'\0')[:3]==[CONFIG['adt']['root']['string']['compatible'].encode(),b'nubia,nx729j',b'qcom,sm8550'],'wrong hardware')
+    need(root['model']==CONFIG['ipsw']['product'].encode()+b'\0','wrong model')
     for key in CONFIG['adt']['product']['string']:
         need(tree['/device-tree/product'][key]==original['/device-tree/product'][key],key)
+    for key,value in CONFIG['adt']['product']['u32'].items():
+        need(tree['/device-tree/product'][key]==original['/device-tree/product'][key]==struct.pack('<I',value),key)
     need(not any(x in fixture for x in (b'J120AP',b'iPad7,1',b'iPad Pro')),'stale iPad identity')
     cpus=[v for path,v in tree.items() if path.startswith('/device-tree/cpus/')]
     need([struct.unpack('<I',v['reg'])[0] for v in cpus]==[i*256 for i in range(8)],'MPIDR')
+    need(all(struct.unpack('<I',c['timebase-frequency'])[0]==19200000 for c in cpus),'timebase')
+    need(tree['/device-tree/psci']['method'].rstrip(bytes(1))==b'smc','PSCI')
     io=tree['/device-tree/arm-io']
     base=struct.unpack('<QQQ',io['ranges'])[1]
     a,n,b,m=struct.unpack('<QQQQ',tree['/device-tree/arm-io/intc']['reg'])
@@ -105,16 +232,38 @@ def check_tree(manifest, image, hardware):
                 gic_verified=True,firmware_tree_replaced=False,device_verified=False)
 
 
+def check_cpu(u,x):
+    driver=git(u/'drivers/ArmCpu','show','HEAD:ArmCpu.cpp').decode()
+    header=git(x,'show','HEAD:osfmk/arm/machine_routines.h').decode()
+    body=header.split('struct ml_processor_info {',1)[1].split('};',1)[0]
+    fields=sorted(set(re.findall(r'\binfo\.(\w+)\s*=',driver)))
+    need(len(fields)==7 and all(re.search(r'\b'+key+r'\s*;',body) for key in fields),'CPU fields')
+    register=re.search(r'kern_return_t ml_processor_register\(([^;]+)\);',header)
+    need(register and len(register[1].split(','))==4 and
+         driver.count('ml_processor_register (&info, &machProcessor, &ipi_handler, &pmi)')==2,'registration arity')
+    need('void (*processor_idle_t)(cpu_id_t cpu_id, boolean_t enter, uint64_t *new_timeout_ticks)' in header
+         and 'void idleNotify (cpu_id_t cpu, boolean_t enter, uint64_t *timeout)' in driver,'idle signature')
+    need('start.o_SFLAGS_ADD=-DXNU_NATIVE_ARCH_TIMER=$NATIVE_ARCH_TIMER' in
+         (u/'scripts/build-xnu-4k-baseline.sh').read_text(),'timer flag')
+    for name in ('iokit/DriverKit/IORPC.h','iokit/DriverKit/crypto/aes.h','EXTERNAL_HEADERS/TrustCache/API.h'):
+        need(git(x,'ls-tree','HEAD','--',name),'missing header '+name)
+    weak=['native_legacy_panel_off','native_external_display_active','sheng_system_sleeping',
+          'sheng_sched_has_active_gpu_render']
+    for name in weak:
+        need(re.search(r'\b'+name+r'\b.*weak_import',driver),'optional input '+name)
+    return dict(cpu_fields=fields,registration_args=4,optional_idle_dependencies=weak,
+                driver_link_tested=False)
+
+
 def check_patches(u,x):
     need(git(x,'rev-parse','HEAD').decode().strip() == CONFIG['os']['xnu_revision'],'XNU candidate mismatch')
-    series = (u/'profiles/arch/arm64e/patches/xnu/series').read_text().splitlines()
-    upstream = {Path(line).stem:u/'patches/xnu-12377'/Path(line).name
+    series = (u/'profiles/arch/arm64/patches/xnu/series').read_text().splitlines()
+    upstream = {Path(line).stem:u/'patches/xnu'/Path(line).name
                 for line in series if Path(line).stem in SAMPLE}
     need(list(upstream)==SAMPLE,'Unexpected patch order')
-    replacement = HERE/'external-archive-dependencies-8796.patch'
     files = {'config/MASTER.arm64.bcm2837','pexpert/pexpert/arm64/BCM2837.h'}
     for patch in upstream.values():
-        data = patch.read_bytes()
+        data = patch.read_bytes().replace(b'\r\n',b'\n')
         need(data == git(u,'show','HEAD:'+patch.relative_to(u).as_posix()), 'Not pristine: '+patch.name)
         files.update(re.findall(r'^(?:--- a/|\+\+\+ b/)([^\s]+)',data.decode(),re.M))
     with tempfile.TemporaryDirectory() as tmp:
@@ -131,11 +280,16 @@ def check_patches(u,x):
             return subprocess.run(['git','apply','--no-index',*flags,str(patch)],
                                   cwd=root, capture_output=True).returncode == 0
         base = {name:apply(p,True) for name,p in upstream.items()}
-        group = ['local-availability','cxx-flag-dependencies','external-archive-dependencies-8796',
-                 'native-4k-bootstrap-capacity','native-dt-panic-region']
-        for name in group:
-            path = upstream.get(name,replacement)
+        group = []
+        for name, path in upstream.items():
+            if name in REPLACED:
+                path = HERE/(name+'-8796.patch')
             need(apply(path,True) and apply(path,False),'Failed ordered sample: '+name)
+            group.append(path.stem)
+        start=(root/'osfmk/arm64/start.s').read_text()
+        need('!XNU_NATIVE_ARCH_TIMER' in start and '#if defined(APPLE_ARM64_ARCH_FAMILY)\n#include <arm64/tunables/tunables.s>' in start,'startup guards')
+        machine=(root/'config/MASTER.arm64.bcm2837').read_text()
+        need('nos_arm_asm nos_arm_pmap' in machine and 'kperf kpc' not in machine,'machine options')
         rule = '$(TARGET)/$(KERNEL_FILE_NAME).unstripped: $(XNU_EXTERNAL_KERNEL_ARCHIVES)'
         need((root/'makedefs/MakeInc.kernel').read_text().count(rule)==1,'Bad relink rule')
         need((root/'config/MASTER.arm64.bcm2837').is_file() and
@@ -146,13 +300,19 @@ def check_patches(u,x):
 
 if __name__ == '__main__':
     parser=argparse.ArgumentParser()
-    for name in ('unixnu','xnu','manifest','kernelcache','device-tree','hardware'):
+    for name in ('unixnu','xnu','soc','manifest','kernelcache','device-tree','hardware'):
         parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--report',type=Path)
     args=parser.parse_args()
     u=args.unixnu.resolve()
     need(git(u,'rev-parse','HEAD').decode().strip()==Q['unixnu_revision'],'Wrong upstream')
     sys.path.insert(0,str(u/'scripts'))
+    kit = u/'kits/XnuPrelink'
+    pins=json.loads((HERE.parents[1]/'docs/pins.json').read_bytes())['modules']
+    for path,key in ((kit,'XnuPrelink'),(args.soc,'sm8550'),(u/'drivers/ArmCpu','ArmCpu')):
+        need(git(path,'rev-parse','HEAD').decode().strip()==pins[key],key+' revision')
+    sys.path.insert(0,str(kit))
+    board,env=resolve_board(u,args.soc.resolve())
     m,k=args.manifest.read_bytes(),args.kernelcache.read_bytes()
     result=verify_cache(m,k)
     for bad_m,bad_k in ((m[:-1],k),(m,k[:-1])):
@@ -161,9 +321,10 @@ if __name__ == '__main__':
         except ValueError:
             continue
         raise RuntimeError('Truncated data passed')
-    result.update(check_tree(m,args.device_tree.read_bytes(),args.hardware))
+    result.update(check_tree(m,args.device_tree.read_bytes(),args.hardware,board))
     result.update(check_patches(u,args.xnu.resolve()))
-    result.update(truncation_tests=2,compiled=False,device_boot_tested=False)
+    result.update(check_cpu(u,args.xnu.resolve()))
+    result.update(profile=env,fat_negative_tests=test_fat(),truncation_tests=2,compiled=False,device_boot_tested=False)
     output=json.dumps(result,indent=2)+'\n'
     print(output)
     if args.report:

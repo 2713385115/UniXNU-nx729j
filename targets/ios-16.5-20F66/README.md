@@ -1,38 +1,40 @@
-# NX729J · iOS 16.5 (20F66) / iPhone 14 Pro Max · 本地验证
+# NX729J · iPhone X (iPhone10,6 / D221AP) · iOS 16.5 (20F66)
 
-本目录是输入验证，不是可启动系统。官方 [arm64e 支持表](https://unixnu.com/zh/porting/arm64e) 当前没有 NX729J。
-上游 UniXNU 733ec93c 在 profiles/os 没有 20F66，现有 arm64e 补丁面向 12377。
-profile.toml.in 故意没有安装到 UniXNU；设备仓库根目录的 17 配置只保留作对照。
-不要直接使用此前的 17 编译工作流，也不能把本目录当成已可用的 --os 16。
+本目录只提供主机验证，不能打包或刷写。系统版本固定，不通过修改版本字符串代替系统移植。
+参考 [迁移第 2 步](https://unixnu.com/zh/porting/migration)、[移植第 4 步](https://unixnu.com/zh/porting/steps)
+和 [预链接指南](https://unixnu.com/zh/concepts/prelink)。UniXNU 733ec93c 没有现成的 20F66 profile。
+本地解析使用完整名称 ios-16.5-20F66；上游 --os 16 的短名称按 iPadOS 寻找，不能用来选择本目标。
 
-## 本次证据
+## 复现
 
-- 只取 Apple IPSW 的目录、BuildManifest、DeviceTree 和 KernelCache。校验了两个 IM4P 的 SHA-384 与
-  BuildManifest 一致，并检查解压后的 arm64e Mach-O 和版本字符串；未下载或校验整个 IPSW，也未验证系统卷。
-- 实际固件为 Darwin 22.5.0 / XNU 8796.122.4~1，目标 T8120。公开源码候选为
-  [xnu-8796.121.2](https://github.com/apple-oss-distributions/xnu/tree/xnu-8796.121.2)，并非同一个版本。
-- D74AP / iPhone15,3 来自固件设备树。只把型号和产品字段用于离线 ADT 测试。物理板仍是 nubia,nx729j / qcom,sm8550；
-  核对 8 个 CPU 亲和值及 GICD/GICR 地址。没有读取或复制 Apple 的 MMIO。没有导出可引导 ADT。
-- 本机只读 ADB：SoC ID 519、在线 0–7、4096 字节页。/proc/cpuinfo 的八个条目都报告 paca、pacg、bti；
-  Android 的系统级能力标志不等于 XNU EL1 功能测试。EL1 寄存器可用性、各核 EL0/EL1 行为尚未验证。
-- 仅抽查 10 个构建/平台补丁：4 个可以在公开候选上直接应用。已对外部静态库依赖补丁改用 8796 的
-  .unstripped 目标，而非 12377 的 .unstripped.noctf；5 个补丁在临时副本上依次通过，未执行内核编译。
-  8796 已包含 BCM2837 机器配置，不能重复新增。其余不匹配并非都必须移入，需按版本逐项判断。
-
-## 复现（只在主机运行）
-
-Python 3.11+、lzfse 0.4.2.post1、Git。用 docs/pins.json 对应的 UniXNU 检出、profile.toml.in 指定的 Apple XNU 候选检出，
-以及本仓库 NX729J 生成的 hardware.dtb（SHA-256 在 docs/host.json）。下列命令从设备仓库根目录执行。
-第一步取三个已列出的归档成员，直接传文件路径即可，不需要解开系统卷。IPSW URL 在 profile.toml.in。
+Python 3.11+、lzfse 0.4.2.post1、Git。按设备仓库 docs/pins.json 准备 UniXNU、SM8550、
+UniXNU/drivers/ArmCpu 和 UniXNU/kits/XnuPrelink；Apple XNU 检出 profile.toml.in 的 xnu_revision。
+hardware.dtb 是 NX729J 硬件描述（摘要见 docs/host.json），不是给 ABL 的固件 DTB。
+从 profile.toml.in 指定的 Apple IPSW 提供以下三个成员，不需要设备序列号。从本设备仓库运行：
 
 ~~~sh
 python3 targets/ios-16.5-20F66/verify.py \
-  --unixnu ../UniXNU --xnu ../xnu-8796-host \
+  --unixnu ../UniXNU --xnu ../xnu-8796-host --soc ../UniXNU-sm8550-common \
   --manifest /path/to/BuildManifest.plist \
-  --kernelcache /path/to/kernelcache.release.iphone15 \
-  --device-tree /path/to/Firmware/all_flash/DeviceTree.d74ap.im4p \
-  --hardware /path/to/hardware.dtb --report /tmp/nx729j-host.json
+  --kernelcache /path/to/kernelcache.release.iphone10b \
+  --device-tree /path/to/Firmware/all_flash/DeviceTree.d221ap.im4p \
+  --hardware /path/to/hardware.dtb --report /tmp/nx729j-20F66.json
 ~~~
 
-脚本在临时副本中检查补丁，拒绝不匹配的源版本、内核和设备树。不发送 ADB 命令，不写手机。
-后续先核对 8796 的构建规则、平台时钟和 CPU 接口，再核对驱动 ABI 与预链接依赖。未证明可运行，不进入 9008。
+## 验证范围
+
+- 选择 d221ap Erase 身份，核对 BuildManifest SHA-256 及两个 IM4P 的 SHA-384。解压后检查 FAT 表范围、
+  互斥性和唯一 arm64 切片；内核是 MH_EXECUTE。9 个 FAT 异常和 2 个截断输入均被拒绝。
+  XnuPrelink 的 native_prelink 解析到 239 条元数据，相关组件版本在 qualification.json。没有执行预链接。
+- 官方 Context 在临时目录合并 arm64、SM8550、OS 和设备配置，运行 defconfig、feeds、version_env 和
+  patches.plan。仅为验证生成临时设备配置，不继承旧 payload、卷 UUID 或打包配置。硬件保留 8 核、
+  19.2 MHz、PSCI SMC 和 GICv3。系统标识及显示资源属性逐项比对 Apple DT；未复制 Apple MMIO。
+- 固件报告 Darwin 22.5.0 / XNU 8796.122.4~1，公开源码 [8796.121.2](https://github.com/apple-oss-distributions/xnu/tree/xnu-8796.121.2)
+  不是同版。DriverKit 和 TrustCache 头文件来源显式指向候选版本，不沿用 17 的默认值。
+- series 是按上游顺序选出的 12 项构建和平台补丁，不是完整系统补丁。9 项直接应用。3 项按 8796
+  调整：隔离 Apple 专属启动调优；外部归档改为依赖 .unstripped；按 8796 实际文件选择 ARM 汇编、
+  pmap 和 AMCC，避免选择不存在的 arm64/kpc.c。12 项均在临时源码副本顺序应用。
+- 仅静态核对 ml_processor_info 的 7 个字段、注册参数数量和 idle 回调。上一轮 21H461 链接报错的
+  4 个外部符号来自 ArmCpu::psciIdleEnter，不能仅凭 weak_import 声明认定能链接。
+  下一步需在 macOS 独立编译 8796 和最小驱动，验证可选依赖，再检查其余补丁、预链接组件和系统卷。
+  当前未校验整个 IPSW、系统卷及设备启动。不得拿原 17 工作流或本报告作为 16.5 刷机依据。
