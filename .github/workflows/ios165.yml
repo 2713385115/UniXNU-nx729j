@@ -89,15 +89,23 @@ jobs:
         run: |
           set -euo pipefail
           python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
+      - name: Verify native Mach-O, provider symbol, digest and source revision
+        id: verify_native
+        run: |
+          set -euo pipefail
           python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Report compile status and distinct diagnostics
         if: always()
         timeout-minutes: 3
         env:
           COMPILE: ${{ steps.compile.outcome }}
+          VERIFY_NATIVE: ${{ steps.verify_native.outcome }}
         run: |
           set -euo pipefail
-          echo "20F66 native compile: $COMPILE. No prelink or device test." >> "$GITHUB_STEP_SUMMARY"
+          echo "20F66 build: $COMPILE; output check: $VERIFY_NATIVE. No prelink or device test." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$COMPILE" == failure || "$VERIFY_NATIVE" == failure ]]; then
+            python3 device/targets/ios-16.5-20F66/cloud.py diagnose --unixnu UniXNU --board probe
+          fi
           if [[ "$COMPILE" == failure ]]; then
             python3 - <<'PY'
           from pathlib import Path

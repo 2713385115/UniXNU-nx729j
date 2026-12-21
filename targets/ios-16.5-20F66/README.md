@@ -171,3 +171,16 @@ cloud.py stage 在全新的 probe/drivers/ArmCpu 中检出同一提交，单独�
 保留普通 idleNotify、次级核启动、GIC 和定时器。不添加虚假硬件状态或允许未定义符号。
 cloud.py check 核对 UniXNU 实际选择的组件路径和源码 SHA-256。主机已测试重复创建和源码漂移均被拒绝。
 不能据此认定休眠、显示、GPU 或真机启动可用。
+
+### 第十六轮：源码组件注册与构建检查点
+
+[50858226738](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50858226738)
+通过配置后退出，公开注解没有具体失败命令；不能仅凭未再报未定义符号认定链接成功。
+复查发现 source 模式选中了 corecrypto 归档，却没有使用
+[官方注册补丁](https://unixnu.com/zh/xnu/patch-reference)。
+[上游构建后检查](https://github.com/UniXNU/UniXNU/blob/733ec93c4b6e41e9b08eef71c7062a9f4758418f/scripts/seal-source-crypto-kernel.py#L49)
+要求源码提供者入口。按固定 ARM64 序列在 source-machine-layer 前加入未修改的
+source-corecrypto14-bootstrap，原有 POST 和完整性检查不变。共 21 项 XNU 补丁，ArmCpu 单独处理。
+参考 [NX789J 的分段核验](https://github.com/GIT-LINCC/nx789j-hakios-ios26/blob/2399474bf91ca7bde0b535b628e609440dfd3cf6/scripts/kernel/build_kernel_t117.sh)，
+将构建和最终 Mach-O 核验分开。失败时报告未剥离文件大小、摘要、注册符号和候选产物存在性。
+不复制其 arm64e 编译参数、板级驱动、分区或镜像。以上为主机检查，未验证运行时自检和启动。

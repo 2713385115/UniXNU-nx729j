@@ -51,6 +51,36 @@ def check_plan(u, board, soc):
     print('Native only;',len(planned),'platform patches. No IPSW, payload or boot image.')
 
 
+def report_failure(u):
+    """Only fixed diagnostic labels, file sizes and digests leave the runner."""
+    work = u/'out/nx729j'/OS/'nx729j'
+    native = work/'tree'/CONFIG['kernel']['prelink']['kernel']
+    candidate = work/'kernel/kernel.macho'
+    log = work/'logs/kernel.log'
+    status = ['kernel.log=' + str(log.is_file()), 'candidate=' + str(candidate.is_file()),
+              'record=' + str(candidate.with_suffix('.json').is_file())]
+    if native.is_file():
+        raw = native.read_bytes()
+        status.extend(['unstripped_bytes=' + str(len(raw)), 'sha256=' + hashlib.sha256(raw).hexdigest(),
+                       'provider_symbol=' + str(b'_source_corecrypto14_bootstrap\0' in raw)])
+    else:
+        status.append('unstripped=absent')
+    print('::error::20F66 checkpoints: ' + ' '.join(status))
+    if log.is_file():
+        with log.open('rb') as stream:
+            stream.seek(max(0,log.stat().st_size-65536))
+            tail = stream.read().decode(errors='replace')
+        for label in ('Input does not contain the explicit source-provider bootstrap',
+                      'Missing real provider code or POST HMAC field',
+                      'Expected exactly one 32-byte POST HMAC field',
+                      'Runtime header-relative text mapping differs from the POST file-offset contract',
+                      'HMAC field must be outside the hashed instructions',
+                      'Source kernel POST integrity field populated',
+                      'No space left on device', 'Traceback (most recent call last)'):
+            if label in tail:
+                print('::error::kernel.log: ' + label)
+
+
 def check_output(u):
     work = u/'out/nx729j'/OS/'nx729j'
     output = work/'kernel/kernel.macho'
@@ -58,6 +88,7 @@ def check_output(u):
     raw = output.read_bytes()
     need(record['mode']=='native-only' and record['prelink_skipped'] is True,'unexpected prelink')
     need(struct.unpack_from('<4I',raw)==(0xfeedfacf,0x100000c,0,2),'expected arm64 MH_EXECUTE')
+    need(b'_source_corecrypto14_bootstrap\0' in raw,'missing source provider entry')
     digest = hashlib.sha256(raw).hexdigest()
     need(record['native_sha256']==digest==record['candidate_sha256'],'native digest')
     need(git(work/'tree/.cache/xnu-work','rev-parse','HEAD').decode().strip()==CONFIG['os']['xnu_revision'],'source drift')
@@ -66,7 +97,7 @@ def check_output(u):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('action',choices=['stage','check','output'])
+    p.add_argument('action',choices=['stage','check','output','diagnose'])
     p.add_argument('--unixnu',type=Path,required=True)
     p.add_argument('--board',type=Path,required=True)
     p.add_argument('--soc',type=Path)
@@ -78,5 +109,7 @@ if __name__ == '__main__':
         stage_cpu(u,board)
     elif args.action == 'check':
         check_plan(u,board,args.soc)
+    elif args.action == 'diagnose':
+        report_failure(u)
     else:
         check_output(u)

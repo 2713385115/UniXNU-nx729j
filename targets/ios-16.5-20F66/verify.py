@@ -5,7 +5,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CONFIG = tomllib.loads((HERE/'profile.toml.in').read_text(encoding='utf-8'))
 Q = CONFIG['qualification']
-SAMPLE = ['apple-only-cpu-tunables', 'architectural-timer-entry', 'armvirt-platform-personality', 'cxx-flag-dependencies', 'external-archive-dependencies', 'kernel-sdk-root', 'local-availability', 'native-4k-bootstrap-capacity', 'native-dt-panic-region', 'non-apple-cache-monitor', 'non-apple-iommu-bootstrap', 'non-apple-pmap-field', 'source-machine-layer', 'source-pthread-bootstrap']
+SAMPLE = ['apple-only-cpu-tunables', 'architectural-timer-entry', 'armvirt-platform-personality', 'cxx-flag-dependencies', 'external-archive-dependencies', 'kernel-sdk-root', 'local-availability', 'native-4k-bootstrap-capacity', 'native-dt-panic-region', 'non-apple-cache-monitor', 'non-apple-iommu-bootstrap', 'non-apple-pmap-field', 'source-corecrypto14-bootstrap', 'source-machine-layer', 'source-pthread-bootstrap']
 CLANG_PATCH = HERE/'xcode26-auto-init-8796.patch'
 UIO_PATCH = HERE/'xcode26-uio-stackbuf-8796.patch'
 RPC_PATCH = HERE/'xcode26-iig-iorpc-8796.patch'
@@ -461,6 +461,11 @@ def check_patches(u,x):
              '.proc_get_pthread_jit_allowlist2 = proc_get_pthread_jit_allowlist,' in expected and
              source.read_text()==expected.replace(old_entry,new_entry),'unexpected JIT entitlement shim')
         group.append(JIT_PATCH.stem)
+        provider=(root/'osfmk/prng/prng_random.c').read_text()
+        need(provider.count('STARTUP(EARLY_BOOT, STARTUP_RANK_FIRST, source_corecrypto14_bootstrap);')==1
+             and 'source_corecrypto14_status = corecrypto_kext_start(&info, NULL);' in provider
+             and 'if (source_corecrypto14_status != KERN_SUCCESS)' in provider,
+             'missing early source provider registration or failure check')
         pthread=(root/'bsd/kern/source_pthread_bootstrap.c').read_text()
         need('pthread_start(&info, NULL)' in pthread and
              'STARTUP(EARLY_BOOT, STARTUP_RANK_SECOND, source_pthread_bootstrap);' in pthread,
@@ -480,7 +485,7 @@ def check_patches(u,x):
              (root/'pexpert/pexpert/arm64/BCM2837.h').is_file(),'Missing prior BCM2837 support')
     return dict(public_xnu_candidate=CONFIG['os']['xnu_version'],source_matches_shipped_version=False,
                 independently_applicable=base,ordered_apply_only=group,zero_init_preserved=True,
-                pthread_jit_slot_checked=True,compile_record_rules=flagged,kperf=True,kpc=False,task_kpc_init_guarded=True,iorpc_native_only=True,prelinked_abi_verified=False)
+                source_provider_registration_checked=True,pthread_jit_slot_checked=True,compile_record_rules=flagged,kperf=True,kpc=False,task_kpc_init_guarded=True,iorpc_native_only=True,prelinked_abi_verified=False)
 
 
 if __name__ == '__main__':

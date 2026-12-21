@@ -1,7 +1,7 @@
 ## 当前分支：iOS 16.5 20F66 / iPhone X（iPhone10,6 / D221AP）（只做输入与构建适配验证）
 
 见 [20F66 说明](targets/ios-16.5-20F66/README.md) 和 [验证报告](targets/ios-16.5-20F66/qualification.json)。
-20F66 通过临时配置解析和 20 项有序补丁检查。第十五轮定位到 ArmCpu 的 7 个未定义符号，已在独立组件副本中排除未提供的可选电源管理接口，等待原生内核链接验证，尚无启动结果。云端试编译使用 [ios165.yml](.github/workflows/ios165.yml)。以下 21H461 内容和 package.yml 仅作旧基线，不用于 16.5。
+20F66 通过临时配置解析和 21 项有序补丁检查。第十六轮公开注解只有退出码；已补入上游源码 corecrypto 注册补丁，分开核验构建和输出，尚无启动结果。云端试编译使用 [ios165.yml](.github/workflows/ios165.yml)。以下 21H461 内容和 package.yml 仅作旧基线，不用于 16.5。
 
 ---
 

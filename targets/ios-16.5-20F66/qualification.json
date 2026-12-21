@@ -40,6 +40,7 @@
     "non-apple-cache-monitor": true,
     "non-apple-iommu-bootstrap": true,
     "non-apple-pmap-field": true,
+    "source-corecrypto14-bootstrap": true,
     "source-machine-layer": false,
     "source-pthread-bootstrap": true
   },
@@ -56,6 +57,7 @@
     "non-apple-cache-monitor",
     "non-apple-iommu-bootstrap",
     "non-apple-pmap-field",
+    "source-corecrypto14-bootstrap",
     "source-machine-layer-8796",
     "source-pthread-bootstrap",
     "xcode26-auto-init-8796",
@@ -66,6 +68,7 @@
     "pthread-jit-entitled-callback-8796"
   ],
   "zero_init_preserved": true,
+  "source_provider_registration_checked": true,
   "pthread_jit_slot_checked": true,
   "compile_record_rules": [
     "S_RULE_1A",
@@ -115,7 +118,7 @@
     "timer_hz": 19200000,
     "crypto_provider": "source",
     "original_aes_binding": false,
-    "planned_patch_count": 20,
+    "planned_patch_count": 21,
     "full_patch_series": false
   },
   "fat_negative_tests": 9,
