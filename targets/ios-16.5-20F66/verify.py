@@ -182,7 +182,23 @@ def prelink_metadata(raw):
     need(len(entries)==len(versions),'Duplicate bundle')
     required = ['com.apple.filesystems.apfs','com.apple.driver.AppleARMPlatform'] + [
         'com.apple.iokit.'+k for k in ('IOHIDFamily','IOSurface','IOStorageFamily','IOGPUFamily','IOMobileGraphicsFamily')]
-    return dict(prelink_entries=len(entries),bundles={k:versions[k] for k in required},prelinked=False)
+    # Read-only comparison with Apollo's 20F66 Libm data identity. Do not
+    # alter the prelink catalogue or infer that the module is loadable.
+    from emit_prelink import MATH_LITERAL_POOLS
+    libm, = [e for e in entries if e['CFBundleIdentifier']=='com.apple.kec.Libm']
+    offset=backed_offset(segments,libm['_PrelinkExecutableLoadAddr'],32,len(raw))
+    text, = [s for s in macho(raw,offset)['segments'] if s['name']=='__TEXT_EXEC']
+    start,end=0x1054,0x1520
+    need(text['filesize']>=end,'short Libm text')
+    pos=backed_offset(segments,text['va'],text['filesize'],len(raw))
+    pool=raw[pos+start:pos+end]
+    digest=hashlib.sha256(pool).hexdigest()
+    need(digest=='73df5b757c53532583e3686b7d93df11ec1f5dd8c201d05502654a7812cc385f',
+         '20F66 Libm literal pool identity differs from Apollo')
+    listed=any(size==len(pool) and sha==digest and pool.startswith(bytes.fromhex(prefix))
+               for prefix,size,sha in MATH_LITERAL_POOLS)
+    return dict(prelink_entries=len(entries),bundles={k:versions[k] for k in required},prelinked=False,
+                libm_pool=dict(offset=start,size=len(pool),sha256=digest,in_pinned_catalogue=listed))
 
 
 def verify_cache(manifest, im4p):

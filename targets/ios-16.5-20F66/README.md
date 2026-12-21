@@ -31,12 +31,10 @@ python3 targets/ios-16.5-20F66/verify.py \
   19.2 MHz、PSCI SMC 和 GICv3。系统标识及显示资源属性逐项比对 Apple DT；未复制 Apple MMIO。
 - 固件报告 Darwin 22.5.0 / XNU 8796.122.4~1，公开源码 [8796.121.2](https://github.com/apple-oss-distributions/xnu/tree/xnu-8796.121.2)
   不是同版。DriverKit 和 TrustCache 头文件来源显式指向候选版本，不沿用 17 的默认值。
-- series 是按上游顺序选出的 14 项构建和平台补丁，不是完整系统补丁。11 项直接应用。3 项按 8796
-  调整：隔离 Apple 专属启动调优；外部归档改为依赖 .unstripped；按 8796 实际文件选择 ARM 汇编、
-  pmap 和 AMCC，避免选择不存在的 arm64/kpc.c。14 项均在临时源码副本顺序应用。
-- 仅静态核对 ml_processor_info 的 7 个字段、注册参数数量和 idle 回调。上一轮 21H461 链接报错的
-  4 个外部符号来自 ArmCpu::psciIdleEnter，不能仅凭 weak_import 声明认定能链接。
-  下一步需在 macOS 独立编译 8796 和最小驱动，验证可选依赖，再检查其余补丁、预链接组件和系统卷。
+- series 共 22 项：15 项平台与上游构建补丁（其中 3 项对 8796 调整）及 7 项版本兼容补丁。
+  ArmCpu 使用独立的临时组件副本，不计入 XNU 补丁数。
+- 主机核对 ml_processor_info 的 7 个字段、注册参数数量和 idle 回调；第十八轮完成最小组件组合的云端链接。
+  这不包含板级深度休眠及依赖显示、GPU 的可选空闲掉电功能。
   当前未校验整个 IPSW、系统卷及设备启动。不得拿原 17 工作流或本报告作为 16.5 刷机依据。
 
 ## 原生内核云编译
@@ -52,7 +50,7 @@ python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -
 python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe
 ~~~
 
-工具链、组件和固定版本见工作流。check 对照主机报告检查 19 项有序补丁和源码版本；
+工具链、组件和固定版本见工作流。check 对照主机报告检查 22 项有序补丁和源码版本；
 output 检查 ARM64 原生 Mach-O、实际 XNU 提交和摘要。云端不取 IPSW，不上传二进制。
 本次只验证原生编译边界；即使通过也不等同于系统启动。qualification.json 始终只记录本地主机检查。
 
@@ -196,3 +194,18 @@ source-corecrypto14-bootstrap，原有 POST 和完整性检查不变。共 21 �
 在通用 CFLAGS 末尾追加 CFLAGS_EXTRA；未设置时为空，逐对象参数仍在其后。
 云端同时检查 prng_random.o.json 中的有效宏、最终内核入口与摘要；失败仅报告宏状态，不输出原始编译命令。
 未改动源码提供者、链接后完整性检查或运行时自检。仍为 --skip-prelink 原生构建。
+
+### 第十八轮：原生内核构建通过
+
+[GitHub Actions 50902806765](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50902806765/job/157127326580)，提交 08d1c4c86ff1477048e3f70e029cf97448feb4a7。
+ARM64 XNU 8796.121.2 构建和独立产物核验均为 success。检查覆盖 prng_random.o 的编译宏、
+Mach-O 格式和架构、源码提供者入口、实际 XNU 版本与摘要一致性。工作流未上传内核文件，
+后续预链接需在同一作业重建原生内核。此记录不等于运行时自检，亦不代表系统可启动。
+
+### 预链接输入核对（只读）
+
+本地 iPhone10,6 20F66 的 Libm 常量区与
+[Apollo 的 iOS 16.5 记录](https://github.com/Pistachio-Project/UniXNU-apollo/blob/a7efc0c292d341772ee8d30072ce11b3fe2dafb4/package/prelink/emit_prelink_ios16_5.py)
+一致：__TEXT_EXEC 相对范围 [0x1054, 0x1520)，1228 字节。完整摘要见 qualification.json。
+固定版本 XnuPrelink c9082c97 尚未收录此项。本次仅检查输入，不修改目录或原始内核缓存；
+预链接仍需验证组件选择、内核侧 IORPC ABI 和常量区边界。未使用其它机型的硬件或分区配置。

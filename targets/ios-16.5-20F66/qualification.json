@@ -19,6 +19,12 @@
     "com.apple.iokit.IOMobileGraphicsFamily": "343.0.0"
   },
   "prelinked": false,
+  "libm_pool": {
+    "offset": 4180,
+    "size": 1228,
+    "sha256": "73df5b757c53532583e3686b7d93df11ec1f5dd8c201d05502654a7812cc385f",
+    "in_pinned_catalogue": false
+  },
   "apple_dt_digest_ok": true,
   "fixture_adt_bytes": 12972,
   "cpu_count": 8,
