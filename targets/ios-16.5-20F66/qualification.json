@@ -55,9 +55,12 @@
     "non-apple-pmap-field",
     "source-machine-layer-8796",
     "xcode26-auto-init-8796",
-    "xcode26-uio-stackbuf-8796"
+    "xcode26-uio-stackbuf-8796",
+    "xcode26-iig-iorpc-8796"
   ],
   "zero_init_preserved": true,
+  "iorpc_native_only": true,
+  "prelinked_abi_verified": false,
   "cpu_fields": [
     "cluster_id",
     "cluster_type",
@@ -91,7 +94,7 @@
     "timer_hz": 19200000,
     "crypto_provider": "source",
     "original_aes_binding": false,
-    "planned_patch_count": 14,
+    "planned_patch_count": 15,
     "full_patch_series": false
   },
   "fat_negative_tests": 9,

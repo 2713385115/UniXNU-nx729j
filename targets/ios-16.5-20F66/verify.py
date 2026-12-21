@@ -8,6 +8,9 @@ Q = CONFIG['qualification']
 SAMPLE = ['apple-only-cpu-tunables', 'architectural-timer-entry', 'armvirt-platform-personality', 'cxx-flag-dependencies', 'external-archive-dependencies', 'kernel-sdk-root', 'local-availability', 'native-4k-bootstrap-capacity', 'native-dt-panic-region', 'non-apple-cache-monitor', 'non-apple-pmap-field', 'source-machine-layer']
 CLANG_PATCH = HERE/'xcode26-auto-init-8796.patch'
 UIO_PATCH = HERE/'xcode26-uio-stackbuf-8796.patch'
+RPC_PATCH = HERE/'xcode26-iig-iorpc-8796.patch'
+RPC_HEADERS = ('iokit/DriverKit/IORPC.h','iokit/IOKit/IORPC.h')
+RPC_SERVER = 'iokit/Kernel/IOUserServer.cpp'
 REPLACED = {"apple-only-cpu-tunables", "external-archive-dependencies", "source-machine-layer"}
 
 
@@ -34,7 +37,7 @@ def stage_probe(root,probe):
     patchdir=target/'patches/xnu'
     patchdir.mkdir(parents=True)
     shutil.copyfile(HERE/'series',patchdir/'series')
-    for patch in (CLANG_PATCH,UIO_PATCH):
+    for patch in (CLANG_PATCH,UIO_PATCH,RPC_PATCH):
         shutil.copyfile(patch,patchdir/patch.name)
     for key in SAMPLE:
         if key in REPLACED:
@@ -98,7 +101,7 @@ def resolve_board(u,soc):
             flags=kernel.xnu_env(ctx)
             env=kernel.version_env({},ctx)
             order=[p.stem for p in patches.plan(ctx,{})]
-            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[CLANG_PATCH.stem,UIO_PATCH.stem],'patches.plan order')
+            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[CLANG_PATCH.stem,UIO_PATCH.stem,RPC_PATCH.stem],'patches.plan order')
             sources,_=feeds.read_sources(ctx)
         need(ctx.board['board']['os_profile']==name and ctx.board['soc']['name']=='sm8550','profile selection')
         need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','OS identity')
@@ -293,7 +296,7 @@ def check_patches(u,x):
     upstream = {Path(line).stem:u/'patches/xnu'/Path(line).name
                 for line in series if Path(line).stem in SAMPLE}
     need(list(upstream)==SAMPLE,'Unexpected patch order')
-    files = {'bsd/sys/uio_internal.h','makedefs/MakeInc.def','config/MASTER.arm64.bcm2837','pexpert/pexpert/arm64/BCM2837.h'}
+    files = {*RPC_HEADERS,RPC_SERVER,'bsd/sys/uio_internal.h','makedefs/MakeInc.def','config/MASTER.arm64.bcm2837','pexpert/pexpert/arm64/BCM2837.h'}
     for patch in upstream.values():
         data = patch.read_bytes().replace(b'\r\n',b'\n')
         need(data == git(u,'show','HEAD:'+patch.relative_to(u).as_posix()), 'Not pristine: '+patch.name)
@@ -340,6 +343,21 @@ def check_patches(u,x):
         need(before.replace(b'\r\n',b'\n').replace(old_decl,new_decl)==after.replace(b'\r\n',b'\n'),
              'unexpected UIO layout change')
         group.append(UIO_PATCH.stem)
+        headers=[root/k for k in RPC_HEADERS]
+        originals=[h.read_text() for h in headers]
+        server=(root/RPC_SERVER).read_text()
+        need(apply(RPC_PATCH,True) and apply(RPC_PATCH,False),'IIG compatibility')
+        field='#ifdef KERNEL\n\tIORPCMessage     * kernelContent;\n#endif /* KERNEL */\n'
+        for h,original in zip(headers,originals):
+            new=h.read_text()
+            need(new.count(field)==1 and new.replace(field,'')==original,'non-kernel IORPC change')
+            need('replySize;\n'+field+'};' in new,'unexpected IORPC layout')
+        need(headers[0].read_bytes()==headers[1].read_bytes(),'DriverKit/IOKit mismatch')
+        new=(root/RPC_SERVER).read_text()
+        need(new.count('.kernelContent = message')==2 and
+             new.replace(', .kernelContent = message','').replace('\trpc.kernelContent = message;\n','')==server,
+             'expected only two kernel dispatch initializers')
+        group.append(RPC_PATCH.stem)
         start=(root/'osfmk/arm64/start.s').read_text()
         need('!XNU_NATIVE_ARCH_TIMER' in start and '#if defined(APPLE_ARM64_ARCH_FAMILY)\n#include <arm64/tunables/tunables.s>' in start,'startup guards')
         machine=(root/'config/MASTER.arm64.bcm2837').read_text()
@@ -349,7 +367,8 @@ def check_patches(u,x):
         need((root/'config/MASTER.arm64.bcm2837').is_file() and
              (root/'pexpert/pexpert/arm64/BCM2837.h').is_file(),'Missing prior BCM2837 support')
     return dict(public_xnu_candidate=CONFIG['os']['xnu_version'],source_matches_shipped_version=False,
-                independently_applicable=base,ordered_apply_only=group,zero_init_preserved=True)
+                independently_applicable=base,ordered_apply_only=group,zero_init_preserved=True,
+                iorpc_native_only=True,prelinked_abi_verified=False)
 
 
 if __name__ == '__main__':

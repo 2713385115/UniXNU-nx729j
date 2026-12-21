@@ -52,7 +52,7 @@ python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink
 python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe
 ~~~
 
-工具链、组件和固定版本见工作流。check 对照主机报告检查 14 项有序补丁和源码版本；
+工具链、组件和固定版本见工作流。check 对照主机报告检查 15 项有序补丁和源码版本；
 output 检查 ARM64 原生 Mach-O、实际 XNU 提交和摘要。云端不取 IPSW，不上传二进制。
 本次只验证原生编译边界；即使通过也不等同于系统启动。qualification.json 始终只记录本地主机检查。
 
@@ -78,3 +78,12 @@ NativeAES currently requires the qualified original AES/crypto prelink closure�
 已进入 BSD 源文件编译。Clang 拒绝长度 1、对齐 8 的 uio_stackbuf_t 数组元素。
 8796.121.2 中该声明的 36 个使用点均为 UIO_SIZEOF 字节的栈数组，包括动态长度。
 第 14 个补丁将对齐要求放在数组对象，保留 char 元素、UIO_SIZEOF 和 union iovecs 的对齐。
+
+### 第四轮编译
+
+[50780643440](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50780643440) 使用 4cb0be5。
+Xcode 26 生成的 OSObject.iig.cpp 引用 8796 没有的 IORPC::kernelContent。
+第 15 项补丁参照 Apple xnu-10063.141.1 的 iokit/IOKit/IORPC.h 和 iokit/Kernel/IOUserServer.cpp，
+同步两个头文件的 KERNEL 专用字段，并在 8796 的两处内核构造路径传入现有 message。
+不改原有消息检查，不替换用户态结构。内核侧结构会扩大，限原生源码构建；
+与原厂 20F66 预编译驱动的接口兼容性未经验证，不能直接用于预链接。
