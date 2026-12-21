@@ -12,3 +12,4 @@ arch:../../../patches/xnu/non-apple-cache-monitor.patch
 arch:../../../patches/xnu/non-apple-pmap-field.patch
 source-machine-layer-8796.patch
 xcode26-auto-init-8796.patch
+xcode26-uio-stackbuf-8796.patch

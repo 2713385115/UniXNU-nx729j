@@ -7,6 +7,7 @@ CONFIG = tomllib.loads((HERE/'profile.toml.in').read_text(encoding='utf-8'))
 Q = CONFIG['qualification']
 SAMPLE = ['apple-only-cpu-tunables', 'architectural-timer-entry', 'armvirt-platform-personality', 'cxx-flag-dependencies', 'external-archive-dependencies', 'kernel-sdk-root', 'local-availability', 'native-4k-bootstrap-capacity', 'native-dt-panic-region', 'non-apple-cache-monitor', 'non-apple-pmap-field', 'source-machine-layer']
 CLANG_PATCH = HERE/'xcode26-auto-init-8796.patch'
+UIO_PATCH = HERE/'xcode26-uio-stackbuf-8796.patch'
 REPLACED = {"apple-only-cpu-tunables", "external-archive-dependencies", "source-machine-layer"}
 
 
@@ -33,7 +34,8 @@ def stage_probe(root,probe):
     patchdir=target/'patches/xnu'
     patchdir.mkdir(parents=True)
     shutil.copyfile(HERE/'series',patchdir/'series')
-    shutil.copyfile(CLANG_PATCH,patchdir/CLANG_PATCH.name)
+    for patch in (CLANG_PATCH,UIO_PATCH):
+        shutil.copyfile(patch,patchdir/patch.name)
     for key in SAMPLE:
         if key in REPLACED:
             src=HERE/(key+'-8796.patch')
@@ -96,7 +98,7 @@ def resolve_board(u,soc):
             flags=kernel.xnu_env(ctx)
             env=kernel.version_env({},ctx)
             order=[p.stem for p in patches.plan(ctx,{})]
-            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[CLANG_PATCH.stem],'patches.plan order')
+            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[CLANG_PATCH.stem,UIO_PATCH.stem],'patches.plan order')
             sources,_=feeds.read_sources(ctx)
         need(ctx.board['board']['os_profile']==name and ctx.board['soc']['name']=='sm8550','profile selection')
         need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','OS identity')
@@ -291,7 +293,7 @@ def check_patches(u,x):
     upstream = {Path(line).stem:u/'patches/xnu'/Path(line).name
                 for line in series if Path(line).stem in SAMPLE}
     need(list(upstream)==SAMPLE,'Unexpected patch order')
-    files = {'makedefs/MakeInc.def','config/MASTER.arm64.bcm2837','pexpert/pexpert/arm64/BCM2837.h'}
+    files = {'bsd/sys/uio_internal.h','makedefs/MakeInc.def','config/MASTER.arm64.bcm2837','pexpert/pexpert/arm64/BCM2837.h'}
     for patch in upstream.values():
         data = patch.read_bytes().replace(b'\r\n',b'\n')
         need(data == git(u,'show','HEAD:'+patch.relative_to(u).as_posix()), 'Not pristine: '+patch.name)
@@ -325,6 +327,19 @@ def check_patches(u,x):
         need(updated==b''.join(line for line in original if obsolete not in line)
              and b'-ftrivial-auto-var-init=zero' in updated,'changed zero initialization')
         group.append(CLANG_PATCH.stem)
+        uio=root/'bsd/sys/uio_internal.h'
+        before=uio.read_bytes()
+        need(apply(UIO_PATCH,True) and apply(UIO_PATCH,False),'UIO stack alignment')
+        after=uio.read_bytes()
+        need(after.count(b'#define uio_stackbuf_t _Alignas(union iovecs) char')==1
+             and b'typedef char __attribute__((aligned(_Alignof(union iovecs))))' not in after,
+             'stack buffer must align the array, not individual bytes')
+        old_decl=b'typedef char __attribute__((aligned(_Alignof(union iovecs)))) uio_stackbuf_t;'
+        new_decl=(b'/* Align each buffer object, not each byte in the array. */\n'
+                  b'#define uio_stackbuf_t _Alignas(union iovecs) char')
+        need(before.replace(b'\r\n',b'\n').replace(old_decl,new_decl)==after.replace(b'\r\n',b'\n'),
+             'unexpected UIO layout change')
+        group.append(UIO_PATCH.stem)
         start=(root/'osfmk/arm64/start.s').read_text()
         need('!XNU_NATIVE_ARCH_TIMER' in start and '#if defined(APPLE_ARM64_ARCH_FAMILY)\n#include <arm64/tunables/tunables.s>' in start,'startup guards')
         machine=(root/'config/MASTER.arm64.bcm2837').read_text()

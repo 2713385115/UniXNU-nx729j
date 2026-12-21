@@ -52,7 +52,7 @@ python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink
 python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe
 ~~~
 
-工具链、组件和固定版本见工作流。check 对照主机报告检查 13 项有序补丁和源码版本；
+工具链、组件和固定版本见工作流。check 对照主机报告检查 14 项有序补丁和源码版本；
 output 检查 ARM64 原生 Mach-O、实际 XNU 提交和摘要。云端不取 IPSW，不上传二进制。
 本次只验证原生编译边界；即使通过也不等同于系统启动。qualification.json 始终只记录本地主机检查。
 
@@ -71,3 +71,10 @@ NativeAES currently requires the qualified original AES/crypto prelink closure�
 原生 XNU 编译通过第一轮的依赖检查，随后在 kernel-bootstrap.log 报 Clang 不识别旧版零初始化确认开关。
 本地在 12 项平台补丁后追加 xcode26-auto-init-8796.patch，仅删除 makedefs/MakeInc.def 的旧确认开关。
 主机验证逐字节核对其余内容未变，特别是 -ftrivial-auto-var-init=zero 仍在。未进行修订后的云编译。
+
+### 第三轮编译
+
+[50778844306](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50778844306) 使用 df866b8。
+已进入 BSD 源文件编译。Clang 拒绝长度 1、对齐 8 的 uio_stackbuf_t 数组元素。
+8796.121.2 中该声明的 36 个使用点均为 UIO_SIZEOF 字节的栈数组，包括动态长度。
+第 14 个补丁将对齐要求放在数组对象，保留 char 元素、UIO_SIZEOF 和 union iovecs 的对齐。
