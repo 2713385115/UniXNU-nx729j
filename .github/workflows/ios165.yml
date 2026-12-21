@@ -1,0 +1,91 @@
+name: NX729J 20F66 native XNU
+on:
+  push:
+    branches: ['port/nx729j-iphone-x-20f66']
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    if: github.event.created && github.repository == '2713385115/UniXNU-nx729j'
+    runs-on: macos-26
+    timeout-minutes: 240
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: device
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: UniXNU/UniXNU
+          ref: 733ec93c4b6e41e9b08eef71c7062a9f4758418f
+          path: UniXNU
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: Xcode 26 and build tools
+        run: |
+          set -euo pipefail
+          dev=/Applications/Xcode_26.6.app/Contents/Developer
+          if [[ ! -d "$dev" ]]; then
+            dev=$(python3 -c 'import pathlib,re; print(max(pathlib.Path("/Applications").glob("Xcode_26.*.app"),key=lambda p:tuple(map(int,re.findall("[0-9]+",p.name))))/"Contents/Developer")')
+          fi
+          export DEVELOPER_DIR="$dev"
+          echo "DEVELOPER_DIR=$dev" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphoneos --find mig
+          brew install dtc cmake ninja bison pkgconf zstd openssl@3
+          if ! command -v unifdef >/dev/null; then
+            brew install unifdef
+            echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
+          fi
+          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+          python3 -m pip install 'kconfiglib==14.1.0' tomli-w zstandard
+      - name: Stage isolated iPhone X profile
+        run: |
+          set -euo pipefail
+          python3 UniXNU/scripts/porting-record.py check --device device
+          for path in drivers/ArmCpu drivers/ArmDTPlatform drivers/DarwinBoot drivers/SoftwareAES kits/XnuPrelink; do
+            git -C UniXNU config --add submodule.active "$path"
+          done
+          git -C UniXNU submodule update --init --recursive
+          python3 device/targets/ios-16.5-20F66/cloud.py stage --unixnu UniXNU --board probe
+          python3 UniXNU/unixnu defconfig nx729j_defconfig -D probe --os ios-16.5-20F66
+          python3 device/targets/ios-16.5-20F66/cloud.py check --unixnu UniXNU --board probe
+      - name: Compile native XNU 8796.121.2 for arm64
+        id: compile
+        run: |
+          set -euo pipefail
+          python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink
+          python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Report compile status and first diagnostic
+        if: always()
+        env:
+          COMPILE: ${{ steps.compile.outcome }}
+        run: |
+          set -euo pipefail
+          echo "20F66 native compile: $COMPILE. No prelink or device test." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$COMPILE" == failure ]]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          import re
+          logs = Path('UniXNU/out/nx729j/ios-16.5-20F66/nx729j/logs')
+          for f in sorted(logs.glob('*.log'), key=lambda p: p.stat().st_mtime, reverse=True):
+              lines = f.read_text(errors='replace').splitlines()
+              errors = [s for s in lines if re.search(r'(?i)(?:fatal )?error:|undefined symbols|no rule to make target',s)]
+              if errors:
+                  msg = errors[0][:480].replace('%','%25').replace('::',': :')
+                  print(f'::error::{f.name}: {msg}')
+                  break
+          PY
+          fi

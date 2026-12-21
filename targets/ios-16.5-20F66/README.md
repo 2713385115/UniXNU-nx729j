@@ -38,3 +38,20 @@ python3 targets/ios-16.5-20F66/verify.py \
   4 个外部符号来自 ArmCpu::psciIdleEnter，不能仅凭 weak_import 声明认定能链接。
   下一步需在 macOS 独立编译 8796 和最小驱动，验证可选依赖，再检查其余补丁、预链接组件和系统卷。
   当前未校验整个 IPSW、系统卷及设备启动。不得拿原 17 工作流或本报告作为 16.5 刷机依据。
+
+## 原生内核云编译
+
+仅创建 port/nx729j-iphone-x-20f66 分支的 push 事件启动 ios165.yml 的 macos-26 编译作业。
+使用全新、可丢弃的 UniXNU 检出和单独的 probe 目录，禁止覆盖现存 OS 配置。步骤如下：
+
+~~~sh
+python3 device/targets/ios-16.5-20F66/cloud.py stage --unixnu UniXNU --board probe
+python3 UniXNU/unixnu defconfig nx729j_defconfig -D probe --os ios-16.5-20F66
+python3 device/targets/ios-16.5-20F66/cloud.py check --unixnu UniXNU --board probe
+python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink
+python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe
+~~~
+
+工具链、组件和固定版本见工作流。check 对照主机报告检查 12 项有序补丁和源码版本；
+output 检查 ARM64 原生 Mach-O、实际 XNU 提交和摘要。云端不取 IPSW，不上传二进制。
+本次只验证原生编译边界；即使通过也不等同于系统启动。qualification.json 始终只记录本地主机检查。

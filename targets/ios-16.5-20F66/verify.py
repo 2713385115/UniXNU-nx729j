@@ -18,6 +18,42 @@ def git(repo, *args):
     return subprocess.check_output(['git','-C',str(repo),*args])
 
 
+def stage_probe(root,probe):
+    """Stage a native kernel trial only in a fresh, disposable checkout."""
+    import shutil
+    device=HERE.parents[1]
+    name=CONFIG['os']['name']
+    need(name=='ios-16.5-20F66','unexpected OS')
+    target=root/'profiles/os'/name
+    need(not target.exists() and not probe.exists(), 'use fresh staging directories')
+    target.joinpath('configs').mkdir(parents=True)
+    shutil.copyfile(HERE/'profile.toml.in',target/'profile.toml')
+    shutil.copyfile(HERE/'ios.config',target/'configs/ios.config')
+    patchdir=target/'patches/xnu'
+    patchdir.mkdir(parents=True)
+    shutil.copyfile(HERE/'series',patchdir/'series')
+    for key in SAMPLE:
+        if key in REPLACED:
+            src=HERE/(key+'-8796.patch')
+            shutil.copyfile(src,patchdir/src.name)
+    (probe/'configs').mkdir(parents=True)
+    defconfig='nx729j_defconfig'
+    for folder in ('dts','package'):
+        shutil.copytree(device/folder,probe/folder)
+    shutil.copyfile(device/'unixnu.lock',probe/'unixnu.lock')
+    for rel in ('feeds.toml','configs/'+defconfig):
+        shutil.copyfile(device/rel,probe/rel)
+    # Exclude legacy payload, package and root volume identifiers from the OS probe.
+    text=(device/'board.toml').read_text().split('[payload]')[0]
+    text=text.replace('ipados-17.7.11-21H461',name).replace('os:configs/ipados.config','os:configs/ios.config')
+    text,n=re.subn(r'patch_series = \[.*?\]', 'patch_series = ["os:patches/xnu/series"]',text,flags=re.S)
+    need(n==1 and '21H461' not in text,'legacy OS selection')
+    chip=tomllib.loads((device/'board.toml').read_text(encoding='utf-8'))['payload']['adt']['chip_id']
+    need(chip=='207','SM8550 chip ID')
+    text+='\n[payload.adt]\nchip_id = "'+chip+'"\n'
+    (probe/'board.toml').write_text(text,encoding='utf-8')
+
+
 def resolve_board(u,soc):
     """Resolve the full OS name without installing a new OS in the user's checkout."""
     import shutil
@@ -27,38 +63,17 @@ def resolve_board(u,soc):
     name=CONFIG['os']['name']
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
-        target=root/'profiles/os'/name
-        target.joinpath('configs').mkdir(parents=True)
-        shutil.copyfile(HERE/'profile.toml.in',target/'profile.toml')
-        shutil.copyfile(HERE/'ios.config',target/'configs/ios.config')
         for rel in ('feeds.toml','profiles/arch/arm64/profile.toml','profiles/arch/arm64/configs/common.config'):
             (root/rel).parent.mkdir(exist_ok=True,parents=True)
             shutil.copyfile(u/rel,root/rel)
-        patchdir=target/'patches/xnu'
-        patchdir.mkdir(parents=True)
-        shutil.copyfile(HERE/'series',patchdir/'series')
         (root/'patches/xnu').mkdir(parents=True)
         for key in SAMPLE:
-            if key in REPLACED:
-                src=HERE/(key+'-8796.patch')
-                shutil.copyfile(src,patchdir/src.name)
-            else:
+            if key not in REPLACED:
                 src=u/'patches/xnu'/(key+'.patch')
                 shutil.copyfile(src,root/'patches/xnu'/src.name)
         probe=root/'device'
-        (probe/'configs').mkdir(parents=True)
+        stage_probe(root,probe)
         defconfig='nx729j_defconfig'
-        for rel in ('feeds.toml','configs/'+defconfig):
-            shutil.copyfile(device/rel,probe/rel)
-        # Exclude legacy payload, package and root volume identifiers from the OS probe.
-        text=(device/'board.toml').read_text().split('[payload]')[0]
-        text=text.replace('ipados-17.7.11-21H461',name).replace('os:configs/ipados.config','os:configs/ios.config')
-        text,n=re.subn(r'patch_series = \[.*?\]', 'patch_series = ["os:patches/xnu/series"]',text,flags=re.S)
-        need(n==1 and '21H461' not in text,'legacy OS selection')
-        chip=config.load_toml(device/'board.toml')['payload']['adt']['chip_id']
-        need(chip=='207','SM8550 chip ID')
-        text+='\n[payload.adt]\nchip_id = "'+chip+'"\n'
-        (probe/'board.toml').write_text(text,encoding='utf-8')
         args=cli.parser().parse_args(['defconfig',defconfig,'-D',str(probe),'--os',name,
                                       '--local-module','soc:sm8550='+str(soc),'--out',str(root/'out')])
         with patch.object(config,'ROOT',root):
