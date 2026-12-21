@@ -1,6 +1,6 @@
 # NX729J · iPhone X (iPhone10,6 / D221AP) · iOS 16.5 (20F66)
 
-本目录只提供主机验证，不能打包或刷写。系统版本固定，不通过修改版本字符串代替系统移植。
+本目录包含主机输入检查与云端静态预链接验证，不能打包或刷写。系统版本固定，不通过修改版本字符串代替系统移植。
 参考 [迁移第 2 步](https://unixnu.com/zh/porting/migration)、[移植第 4 步](https://unixnu.com/zh/porting/steps)
 和 [预链接指南](https://unixnu.com/zh/concepts/prelink)。UniXNU 733ec93c 没有现成的 20F66 profile。
 本地解析使用完整名称 ios-16.5-20F66；上游 --os 16 的短名称按 iPadOS 寻找，不能用来选择本目标。
@@ -226,6 +226,19 @@ prelink20.py 在当前进程核对 Libm 首尾指令、全段摘要、实际数�
 本地用 Python LZFSE 和已验证的两个归档成员复测提取流程；变更边界、内容或加入直接分支的
 5 个负向用例均拒绝。产物检查要求可执行段不变、摘要匹配、运行状态仍为未验证。
 
-IORPC 仅完成静态字段核对：原始 arm64 结构长 24 字节，内核 IIG 适配增加指针后长 32 字节，
+IORPC 仅完成静态布局核对：原始 arm64 结构长 24 字节，内核 IIG 适配增加指针后长 32 字节，
 非内核定义仍为 24 字节。OSDispatchMethod 按值传参，不能只看共同前缀就宣称兼容。
 未验证 20F66 原厂组件与此接口的实际交互；不提供启动镜像。
+
+### 第二十轮：静态预链接通过
+
+[Actions 50920490479](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50920490479) / [任务 157187705588](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50920490479/job/157187705588)，提交 d2faae86e9dc7570d45efe40a7073192bf1d72c8。
+共耗时 23 分 56 秒；静态预链接步骤 21 秒。Apple 输入、原生内核、稀疏索引和提供者选择、
+静态预链接及候选验证全部通过。XnuPrelink 核对 30 个组件的可执行段内容未改变。
+候选大小 56,442,880 字节，SHA-256 为 f146e4e5ad51ab664cdf8962d872cca56310041987f186b304ffbdd42fd718fc。
+
+[云端摘要](prelink-run20.json) 与 qualification.json 的主机结果分开记录。云端未上传二进制，
+若后续作业需要使用候选文件则必须重新构建。报告中 abi_qualified、runtime_qualified 和 loadable 均为 false。
+本地主机另用 libclang 18.1.1 对 arm64-apple-ios16.5 下的独立 IORPC 声明测量：
+原字段偏移 0/8/16/20，新增指针偏移 24，两种布局均按 8 字节对齐；不代表跨组件调用已验证。
+未生成启动镜像，未写入设备。下一步先核对跨组件 ABI、驱动清单与 UEFI/ADT 输入。
