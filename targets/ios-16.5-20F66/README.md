@@ -95,3 +95,9 @@ Xcode 26 生成的 OSObject.iig.cpp 引用 8796 没有的 IORPC::kernelContent�
 8796 的 sample.h 按 KPC 选择字段，但部分采样、日志、AST 和上下文切换代码没有对应判断。
 第 16 项补丁保留 KPERF 和普通 AST，KPC 关闭时不引用硬件计数器，不支持的 PMC 请求返回 ENOTSUP。
 没有为 SM8550 假设苹果计数器数目。验证脚本仅比较补丁条件段，不代表完整编译。
+
+### 第七、八轮：构建机未分配
+
+50787244111、50790105346 的源码树一致，GitHub 报告 macOS ARM64 容量不足，未执行构建步骤。
+改用 GitHub 标准 macos-26-intel 主机和 Xcode 26.6 交叉编译。目标仍为 arm64 / 20F66，
+保留 cloud.py 对输出架构的检查。构建主机的架构不代表目标设备的架构。

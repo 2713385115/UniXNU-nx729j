@@ -9,7 +9,8 @@ permissions:
 jobs:
   native:
     if: startsWith(github.event.head_commit.message, '[build-20f66] ') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
-    runs-on: macos-26
+    # Hosted ARM64 capacity unavailable in runs 7 and 8. Target remains arm64.
+    runs-on: macos-26-intel
     timeout-minutes: 240
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -41,6 +42,7 @@ jobs:
           fi
           export DEVELOPER_DIR="$dev"
           echo "DEVELOPER_DIR=$dev" >> "$GITHUB_ENV"
+          uname -m
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           xcrun --sdk iphoneos --find mig
