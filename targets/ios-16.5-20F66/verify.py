@@ -197,6 +197,24 @@ def prelink_metadata(raw):
 
 
 
+def volume_manifest(entries):
+    """Identify both volumes without fetching, mounting or qualifying their content."""
+    expected = {
+        'OS': Q['os_member'],
+        'Cryptex1,SystemOS': '096-04666-078.dmg',
+    }
+    for volume, trust, root in [('OS','StaticTrustCache','SystemVolume'),
+                                ('Cryptex1,SystemOS','Cryptex1,SystemTrustCache','Cryptex1,SystemVolume')]:
+        expected[trust] = 'Firmware/'+expected[volume]+'.trustcache'
+        expected[root] = 'Firmware/'+expected[volume]+'.root_hash'
+    for name, path in expected.items():
+        entry = entries.get(name, {})
+        need(entry.get('Info',{}).get('Path')==path, 'unexpected volume input: '+name)
+        digest = entry.get('Digest')
+        need(isinstance(digest,bytes) and len(digest)==48, 'missing volume digest: '+name)
+    return dict(members=expected,verified_volume_contents=False,storage_configured=False)
+
+
 def verify_cache(manifest, im4p):
     import lzfse
     from unixnu.ipsw import Ipsw, im4p_payload
@@ -207,6 +225,7 @@ def verify_cache(manifest, im4p):
     source.identity = source._identity()
     for name, field in [('KernelCache','kernel_member'), ('DeviceTree','device_tree_member'), ('OS','os_member')]:
         need(source.member(name) == Q[field], name+' identity')
+    volumes = volume_manifest(source.identity['Manifest'])
     expected = source.identity['Manifest']['KernelCache']['Digest']
     need(hashlib.sha384(im4p).digest() == expected, 'KernelCache manifest digest mismatch')
     packed = im4p_payload(im4p)
@@ -221,7 +240,7 @@ def verify_cache(manifest, im4p):
          banner.endswith('xnu-'+Q['shipped_kernel']), 'Unexpected Darwin kernel')
     return dict(product=source.config['product'],build=source.config['build'],banner=banner,
                 kernelcache_sha256=digest,kernel_bytes=len(raw),im4p_sha384=expected.hex(),
-                arch='arm64',format='MH_EXECUTE',full_ipsw_verified=False,**prelink_metadata(raw))
+                arch='arm64',format='MH_EXECUTE',full_ipsw_verified=False,volume_manifest=volumes,**prelink_metadata(raw))
 
 
 def read_apple(tree):

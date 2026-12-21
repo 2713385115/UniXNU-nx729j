@@ -280,3 +280,18 @@ python3 device/targets/ios-16.5-20F66/check_fv.py uefi
 静态检查限本机型 FDF 布局：3 MiB FD 外卷及其 FV_IMAGE 记录，另查独立 FVMAIN.Fv 的
 UniXNU、UniXNUDxe、UniXNURamDiskDxe、DarwinBoot 四个 FFS 文件标识与类型。
 不从 FD 解压核验内卷，不推断启动成功。无系统卷、payload、刷写或产物上传。
+
+### 第 22 轮结果与后续固件工具选择
+
+[第 22 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50927054636/job/157209696945)
+已通过 22 项补丁、主机 IIG、XNU、IORPC 静态检查、预链接与候选检查。
+[云端摘要](prelink-run22.json) 记录 56,442,880 字节候选的摘要及 OSObject 生成结果，
+不能替代运行时的跨组件调用验证。第 20 轮为旧布局，结果保留作对照。
+
+第 23 轮在 Intel Mac 安装工具超过 12 分钟。固件作业改用 macos-26 ARM64 和
+[LLVM 22](https://formulae.brew.sh/formula/llvm@22)、[LLD 22](https://formulae.brew.sh/formula/lld@22)
+预编译包，要求版本均为 22.1.8。内核作业不变。
+
+本地主机从已核对摘要的 D221AP BuildManifest 检查 OS、Cryptex1,SystemOS
+及两组 trustcache 和 root_hash 的 6 个路径与摘要字段长度。只核对清单，不获取系统卷、
+不产生挂载参数；qualification.json 中 verified_volume_contents 与 storage_configured 仍为 false。

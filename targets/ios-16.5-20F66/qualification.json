@@ -8,6 +8,18 @@
   "arch": "arm64",
   "format": "MH_EXECUTE",
   "full_ipsw_verified": false,
+  "volume_manifest": {
+    "members": {
+      "OS": "096-04088-077.dmg",
+      "Cryptex1,SystemOS": "096-04666-078.dmg",
+      "StaticTrustCache": "Firmware/096-04088-077.dmg.trustcache",
+      "SystemVolume": "Firmware/096-04088-077.dmg.root_hash",
+      "Cryptex1,SystemTrustCache": "Firmware/096-04666-078.dmg.trustcache",
+      "Cryptex1,SystemVolume": "Firmware/096-04666-078.dmg.root_hash"
+    },
+    "verified_volume_contents": false,
+    "storage_configured": false
+  },
   "prelink_entries": 239,
   "bundles": {
     "com.apple.filesystems.apfs": "2142.122.2",

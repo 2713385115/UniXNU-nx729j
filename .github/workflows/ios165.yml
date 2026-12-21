@@ -195,8 +195,8 @@ jobs:
 
   firmware:
     if: startsWith(github.event.head_commit.message, '[firmware-20f66] ') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
-    runs-on: macos-26-intel
-    timeout-minutes: 60
+    runs-on: macos-26
+    timeout-minutes: 45
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_UPGRADE: '1'
@@ -225,11 +225,13 @@ jobs:
           ref: f8cd5789f33614fabee0901fbb512b050efbaa58
           path: uefi
           persist-credentials: false
-      - name: Install CLANGPDB toolchain for AARCH64 firmware
+      - name: Install matched CLANGPDB bottles for AARCH64 firmware
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           missing=()
-          for formula in llvm lld dtc; do
+          test "$(uname -m)" = arm64
+          for formula in llvm@22 lld@22 dtc; do
             if [[ -z "$(brew list --versions "$formula" 2>/dev/null)" ]]; then
               missing+=("$formula")
             fi
@@ -239,12 +241,14 @@ jobs:
           fi
           mkdir uefi-tools
           for tool in clang llvm-lib llvm-rc llvm-objcopy llvm-nm; do
-            ln -s "$(brew --prefix llvm)/bin/$tool" "uefi-tools/$tool"
+            ln -s "$(brew --prefix llvm@22)/bin/$tool" "uefi-tools/$tool"
           done
-          ln -s "$(brew --prefix lld)/bin/lld-link" uefi-tools/lld-link
+          ln -s "$(brew --prefix lld@22)/bin/lld-link" uefi-tools/lld-link
           echo "CLANG_BIN=$PWD/uefi-tools/" >> "$GITHUB_ENV"
           uefi-tools/clang --version
           uefi-tools/lld-link --version
+          uefi-tools/clang --version | grep -F '22.1.8'
+          uefi-tools/lld-link --version | grep -F '22.1.8'
       - name: Install Python build dependencies
         run: |
           set -euo pipefail

@@ -1,0 +1,37 @@
+{
+  "device": "NX729J",
+  "identity": "iPhone10,6 / D221AP",
+  "os": "iOS 16.5 (20F66)",
+  "run": "https://github.com/2713385115/UniXNU-nx729j/actions/runs/50927054636",
+  "job": "https://github.com/2713385115/UniXNU-nx729j/actions/runs/50927054636/job/157209696945",
+  "revision": "5bea53b105789da2c443856eaf6da955fa51dd74",
+  "stage": "static-prelink",
+  "conclusion": "success",
+  "page_size": 4096,
+  "arch": "arm64",
+  "xnu_source": "8796.121.2",
+  "original_sha256": "e6fa75598f47b5a9460a60913e2ac8e4cd6cd60eb475bb31da65b68ffbcfdad5",
+  "candidate_bytes": 56442880,
+  "candidate_sha256": "84c6caa32ed67317d1ece6403f4e798c0049f5670c7af498b05f22e171a50e7a",
+  "components": 30,
+  "kernel_interfaces": 7,
+  "pc_relative_encodings_preserved": 235530,
+  "original_component_code_unchanged": true,
+  "abi_qualified": false,
+  "runtime_qualified": false,
+  "loadable": false,
+  "device_boot_tested": false,
+  "binary_uploaded": false,
+  "iorpc": {
+    "original_headers_and_server": true,
+    "arm64_size": 24,
+    "alignment": 8,
+    "offsets": [
+      0,
+      8,
+      16,
+      20
+    ],
+    "osobject_generated_sha256": "af1c6e3b2c0303586af3737c0b25545ffb40428afaa294f305a05a9fbe9a399e"
+  }
+}
