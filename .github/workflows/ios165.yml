@@ -18,6 +18,7 @@ jobs:
       MMU6_PROBE: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 entry mmu6 ') }}
       VM9_PROBE: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 entry vm9 ') }}
       PE12_PROBE: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 entry pe12 ') }}
+      SERIAL9_PROBE: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 entry serial9 ') }}
       JOINT: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') }}
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_UPGRADE: '1'
@@ -205,6 +206,8 @@ jobs:
                 args+=(--vm9)
               elif [[ "$PE12_PROBE" == true ]]; then
                 args+=(--pe12)
+              elif [[ "$SERIAL9_PROBE" == true ]]; then
+                args+=(--serial9)
               fi
             fi
           fi

@@ -1,7 +1,9 @@
 ## 当前分支：iOS 16.5 20F66 / iPhone X（iPhone10,6 / D221AP）（阶段 5：XNU 入口已执行）
 
+[第 41 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50981208452) 未观察到预期的 12 秒重启或新内核文字。不能由此判断已经 panic 或卡在第二次平台初始化内部。
+下一项：只测 _serial_init 返回后的 9 秒复位。9008 能读取已有固件记录，不等于有 XNU 持久化日志。
+
 [第 40 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50975326097) 在品红标记后约 9 秒或稍久自动重启回菜单，支持 _arm_vm_init 已返回。
-下一项：单独测试 _arm_init 第二次调用 _PE_init_platform 后的复位，不将复位当成内核日志输出或 ADT 匹配。
 
 [第 39 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50970446692) 使用 MMU 开启后的 6 秒复位探针，设备持有人确认自主重启，未记录精确时间。
 未验证用户态。
