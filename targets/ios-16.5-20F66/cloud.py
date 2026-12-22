@@ -54,8 +54,11 @@ def check_plan(u, board, soc):
 
 
 def provider_define(native):
-    """Inspect the clang -MJ record used to build libpthread, without logging argv."""
-    recipe = native.parent/'osfmk/DEVELOPMENT/prng_random.o.json'
+    return compile_define(native.parent/'osfmk/DEVELOPMENT/prng_random.o.json', 'XNU_SOURCE_CORECRYPTO14')
+
+
+def compile_define(recipe, name):
+    # Only expose the effective state of a requested define, not the full command.
     if not recipe.is_file():
         return 'no-record'
     try:
@@ -69,11 +72,11 @@ def provider_define(native):
     for flag in it:
         if flag in ('-D', '-U'):
             flag += next(it, '')
-        if flag == '-UXNU_SOURCE_CORECRYPTO14':
+        if flag == '-U'+name:
             state = 'undefined'
-        elif flag in ('-DXNU_SOURCE_CORECRYPTO14', '-DXNU_SOURCE_CORECRYPTO14=1'):
+        elif flag in ('-D'+name, '-D'+name+'=1'):
             state = 'enabled'
-        elif flag.startswith('-DXNU_SOURCE_CORECRYPTO14='):
+        elif flag.startswith('-D'+name+'='):
             state = 'other'
     return state
 
@@ -112,12 +115,18 @@ def check_output(u):
     work = u/'out/nx729j'/OS/'nx729j'
     native = work/'tree'/CONFIG['kernel']['prelink']['kernel']
     need(provider_define(native)=='undefined','expected original provider selection in prng_random.o')
+    pe_record = native.parent/'pexpert/DEVELOPMENT/pe_init.o.json'
+    state = compile_define(pe_record, 'XNU_DT_PANIC_REGION')
+    need(state == 'enabled', 'pe_init.o DT panic setting: '+state)
+    print('::notice::NX729J pe_init.o XNU_DT_PANIC_REGION=1 verified')
     output = work/'kernel/kernel.macho'
     record = json.loads(output.with_suffix('.json').read_bytes())
     raw = output.read_bytes()
     need(record['mode']=='native-only' and record['prelink_skipped'] is True,'unexpected prelink')
     need(struct.unpack_from('<4I',raw)==(0xfeedfacf,0x100000c,0,2),'expected arm64 MH_EXECUTE')
     need(b'_source_corecrypto14_bootstrap\0' not in raw,'duplicate provider startup')
+    need(b'embedded-panic-log-size\0' in raw and b'pram\0' in raw,
+         'missing panic region property lookup in native kernel')
     need(b'_kalloc_sparse_prelink_index_version\0' in raw,'missing sparse prelink index')
     digest = hashlib.sha256(raw).hexdigest()
     need(record['native_sha256']==digest==record['candidate_sha256'],'native digest')

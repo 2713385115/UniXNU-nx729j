@@ -75,6 +75,7 @@ def stage_probe(root,probe):
 
 
 def check_native(board,flags):
+    need(flags.get('XNU_DT_PANIC_REGION') == '1', 'BCM2837 panic-log address is invalid on NX729J')
     need(flags['XNU_SOURCE_CORECRYPTO14']=='1' and flags['XNU_CRYPTO_BOOTSTRAP']=='prelinked',
          'expected prelinked provider startup')
     spec=board['kernel']['prelink']
@@ -134,7 +135,7 @@ def resolve_board(u,soc):
         for key in ('NATIVE_ADRENO','NATIVE_UFS','OWNER_DATA_MOUNT'):
             need(flags['XNU_'+key]=='0',key)
         return ctx.board,dict(name=name,source_environment=expect,page_size=4096,
-                              timer_hz=19200000,crypto_provider="prelinked",original_aes_binding=False,planned_patch_count=len(order),full_patch_series=False)
+                              timer_hz=19200000,dt_panic_region=True,crypto_provider="prelinked",original_aes_binding=False,planned_patch_count=len(order),full_patch_series=False)
 
 
 def arm64_slice(blob):
@@ -243,6 +244,15 @@ def verify_cache(manifest, im4p):
                 arch='arm64',format='MH_EXECUTE',full_ipsw_verified=False,volume_manifest=volumes,**prelink_metadata(raw))
 
 
+def check_panic_adt(tree):
+    # NX729J has no validated RAM carveout for a panic buffer. Keep the
+    # missing-node return path until storage and RAM reservations are reviewed.
+    need(not any(p.rsplit('/',1)[-1].split('@')[0] == 'pram' for p in tree),
+         'unexpected panic memory node')
+    need('embedded-panic-log-size' not in tree['/device-tree/chosen'],
+         'unexpected panic memory size')
+
+
 def read_apple(tree):
     import struct
     at=0
@@ -300,12 +310,13 @@ def check_tree(manifest, image, hardware, board):
     need([struct.unpack('<I',v['reg'])[0] for v in cpus]==[i*256 for i in range(8)],'MPIDR')
     need(all(struct.unpack('<I',c['timebase-frequency'])[0]==19200000 for c in cpus),'timebase')
     need(tree['/device-tree/psci']['method'].rstrip(bytes(1))==b'smc','PSCI')
+    check_panic_adt(tree)
     io=tree['/device-tree/arm-io']
     base=struct.unpack('<QQQ',io['ranges'])[1]
     a,n,b,m=struct.unpack('<QQQQ',tree['/device-tree/arm-io/intc']['reg'])
     need((base+a,n,base+b,m)==(0x17100000,65536,0x17180000,0x200000),'GIC')
     return dict(apple_dt_digest_ok=True,fixture_adt_bytes=len(fixture),cpu_count=len(cpus),
-                gic_verified=True,firmware_tree_replaced=False,device_verified=False)
+                gic_verified=True,panic_ram_reserved=False,firmware_tree_replaced=False,device_verified=False)
 
 
 def stage_cpu(u,probe):
@@ -530,6 +541,11 @@ def check_patches(u,x):
                      f'unexpected {unit} bootstrap guard: {line}')
         start=(root/'osfmk/arm64/start.s').read_text()
         need('!XNU_NATIVE_ARCH_TIMER' in start and '#if defined(APPLE_ARM64_ARCH_FAMILY)\n#include <arm64/tunables/tunables.s>' in start,'startup guards')
+        pe=(root/'pexpert/arm/pe_init.c').read_text()
+        need('defined(PLATFORM_PANIC_LOG_PADDR) && !(defined(XNU_DT_PANIC_REGION) && XNU_DT_PANIC_REGION)' in pe
+             and 'SecureDTLookupEntry(0, "pram", &entry)' in pe
+             and 'panic_region_length[0] > reg_prop[1]' in pe and 'if (!gPanicBase)' in pe,
+             'expected validated device-tree panic region selection')
         machine=(root/'config/MASTER.arm64.bcm2837').read_text()
         need('nos_arm_asm nos_arm_pmap' in machine and 'config_serial_kdp kperf ]' in machine and 'kperf kpc' not in machine,'machine options')
         rule = '$(TARGET)/$(KERNEL_FILE_NAME).unstripped: $(XNU_EXTERNAL_KERNEL_ARCHIVES)'

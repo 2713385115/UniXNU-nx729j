@@ -86,7 +86,7 @@ SERIAL9_CONFIG = (ENTRY_CONFIG.replace(b'Entry probe', b'Serial reset 9s')
                            b'Run diagnostic? Reset 9s after serial_init returns.'))
 
 
-CONSOLE9_CONFIG = (ENTRY_CONFIG.replace(b'Entry probe', b'Console reset 9s')
+CONSOLE9_CONFIG = (ENTRY_CONFIG.replace(b'Entry probe', b'Console DT 9s')
                    .replace(b'Start test kernel without a system volume?',
                             b'Run diagnostic? Reset 9s after PE_create_console returns.'))
 

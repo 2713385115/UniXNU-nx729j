@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import check_fv
 from cloud import OS, check_prelink
-from verify import CONFIG, HERE, Q, git, need, read_apple, volume_manifest
+from verify import CONFIG, HERE, Q, git, need, read_apple, volume_manifest, check_panic_adt
 
 CACHES = ('StaticTrustCache', 'Cryptex1,SystemTrustCache')
 
@@ -73,6 +73,7 @@ def tree_input(ctx):
     baseline = read_apple(plain)
     # Ignore only fresh entropy in decoded comparison copies; do not change either ADT.
     for decoded in (tree, baseline):
+        check_panic_adt(decoded)
         need(len(decoded[root+'/chosen'].pop('random-seed')) == 256, 'ADT seed length')
     need(mm.pop('TrustCache') == bytes(16) and tree == baseline, 'unexpected ADT delta')
     return adt, plain

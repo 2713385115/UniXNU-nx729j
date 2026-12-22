@@ -582,3 +582,22 @@ UniXNU 相关组件单独启用 DEBUG_INFO，保留平台串口后端。无固�
 菜单 NX729J 20F66 - Console reset 9s，默认 Tools。仅手动选一次 XNU，记录品红到熄屏的时间。
 若按期重启，下一步区分 printf 与平台初始化；若不重启，先区分进入控制台之前与函数内。
 返回并不等于视频控制台已显示内容。
+
+<a id="dt-panic"></a>
+### 阶段 5：排除不属于本板的 panic RAM 映射
+
+第 43 轮（ef5d9f1）未见预期复位或新文字。未取得 panic，不能认定实际执行到哪条指令。
+主机复核 64 块和预链接内核，发现 PE_create_console 在进入 initialize_screen 前仍以
+BCM2837.h 的 0x3c0fc000、0x4000 调用 ml_io_map_wcomb，随后有读和清零路径。
+该范围不在板级声明的 DRAM 中，镜像也没有 pram 预留。此前已有 native-dt-panic-region.patch，
+但仅应用补丁并不会改变默认值。不要继续用旧固定地址做控制台测试。
+
+按 [UniXNU 配置](https://github.com/UniXNU/UniXNU/blob/62815157e9bd44a910fa8c727ad0f631d834796f/docs/zh/guide/debugging.md#L266-L272)
+启用 CONFIG_XNU_DT_PANIC_REGION=y，核对解析变量、编译记录、内核属性名和实际 ADT。
+无 pram 应在 panic 区域映射前返回，保留后续视频初始化，不添加任何假地址。
+参考 [NX789J 的检查点](https://github.com/GIT-LINCC/nx789j-hakios-ios26/blob/2399474bf91ca7bde0b535b628e609440dfd3cf6/patches/xnu-12377/xnu-12377-nx789j.patch#L2619-L2646)
+区分首条 kprintf、串口选择、控制台创建和后面的 printf。该机有自己的 pram，
+不能照搬其清零代码、显示映射策略或物理地址。
+
+仍用 console9，仅菜单改为 NX729J 20F66 - Console DT 9s，计时点、延迟和启动参数不变。
+若仍不重启，应在调用前单独取证，不能预设故障位于函数内。没有存储写入器或系统卷。
