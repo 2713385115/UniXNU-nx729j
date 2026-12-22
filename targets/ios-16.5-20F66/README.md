@@ -371,3 +371,21 @@ python3 device/targets/ios-16.5-20F66/handoff.py UniXNU probe uefi --fat
 检查文件集合、内容和摘要，比较新生成 ADT 时只排除 256 字节随机种子的值。
 将回读 ADT 交给 DarwinBoot 主机解析器。未配置根卷或 Data，不生成 boot.img，不上传二进制。
 64 MiB 是本次 FAT 测试容量，不代表系统卷或已验证的启动分区占用。
+
+### 独立 UEFI 空负载检查
+
+[启动验证阶段 1–2](https://unixnu.com/zh/porting/bring-up)：提交标记 [empty-20f66]
+复用独立固件作业，不编译 XNU。按独立固件步骤生成 DEBUG FD 后，将固定 LLVM 工具放入 PATH：
+
+~~~sh
+python3 device/targets/ios-16.5-20F66/test_empty_boot.py uefi
+python3 device/targets/ios-16.5-20F66/empty_boot.py UniXNU probe uefi
+~~~
+
+使用 UniXNU bootimg 的 --ramdisk none 和固定的 Resources/DTBs/nx729j.dtb，
+不是生成 ADT 的 hardware.dtb。固定 BootShim 会从源 FD 末尾之后探测 UNXNFAT1；
+空负载不保证那里有有效映射。仅在临时空负载版本中省去这一探测，仍清零 mailbox
+并同步缓存，原始源码与正常负载路径不变。不得将这个版本用于携带负载的镜像。
+独立解包检查 v4、ARM64 头、FD、固件 DTB、空 ramdisk、报告摘要与原厂 96 MiB 参考上限。
+mkbootimg 的 4096 字节全零签名占位不等于有效签名。临时镜像随检查结束删除，不上传。
+这不是 9008 方案；不证明 ABL 接受、固件显示、菜单或存储可用。

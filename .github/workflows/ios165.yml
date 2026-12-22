@@ -274,7 +274,7 @@ jobs:
           fi
 
   firmware:
-    if: startsWith(github.event.head_commit.message, '[firmware-20f66] ') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: (startsWith(github.event.head_commit.message, '[firmware-20f66] ') || startsWith(github.event.head_commit.message, '[empty-20f66] ')) && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     runs-on: macos-26
     timeout-minutes: 45
     env:
@@ -358,6 +358,14 @@ jobs:
           python3 UniXNU/unixnu build firmware -D probe --os ios-16.5-20F66 --uefi "$PWD/uefi" --target DEBUG
       - name: Verify FD and uncompressed FVMAIN (no payload or boot image)
         run: python3 device/targets/ios-16.5-20F66/check_fv.py uefi
+      - name: Test empty v4 firmware transport without XNU or a payload
+        if: startsWith(github.event.head_commit.message, '[empty-20f66] ')
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          export PATH="$PWD/uefi-tools:$PATH"
+          python3 device/targets/ios-16.5-20F66/test_empty_boot.py uefi
+          python3 device/targets/ios-16.5-20F66/empty_boot.py UniXNU probe uefi | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Identify failed firmware stage
         if: failure() && steps.fd.outcome == 'failure'
         run: |
