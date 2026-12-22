@@ -455,3 +455,19 @@ python3 device/targets/ios-16.5-20F66/check_embedded.py "$INPUT" --sha256 dbccbb
 13 个关键模块的 GUID、类型、名称、AArch64 PE32+ 架构和子系统。不是加载或执行测试。
 没有 AdvancedLogDxe。SimpleFbDxe 的存在不代表画面有效；UFSDxe 属于固件，
 并非 XNU 存储驱动。签名为占位。没有验证设备引导、用户态或分区恢复。
+
+### DEBUG 日志试验（仅加密空负载任务）
+
+第 33 轮的设备持有人报告菜单可见，未取得日志。参照
+[官方日志步骤](https://unixnu.com/zh/porting/log-capture)，在 stage-uefi.py 之后、
+build firmware 之前对一次性 checkout 运行
+**python3 device/targets/ios-16.5-20F66/stage_logger.py uefi probe**。
+复核基础固件散列，再使用固定的 DSC/FDF 输出摘要。仅更新 probe 内的预检副本。
+Common/Mu 已在包路径内。DXE Core 通过 AdvancedLoggerLib 申请 64 页内存并提供协议；
+UniXNU 相关组件单独启用 DEBUG_INFO，保留平台串口后端。无固定日志地址、磁盘写入器或 USB 终端。
+内置空负载配置已有 Tools，不另造系统卷或菜单配置。
+
+对本地镜像沿用上一节的命令并加 --require-logger。静态检查插件 PE 及协议引用，
+不等价于安装协议或成功采集。实机选择 Tools → Advanced Logger；
+在复位之前用另一台设备连续扫码保存 .log，检查 UNIXNU: 和驱动状态。
+没有该项与出现 no log 分别记录。不要将实际日志、设备标识或分区备份提交至仓库。

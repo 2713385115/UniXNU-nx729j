@@ -78,11 +78,29 @@ def verify_driver(payload, name, kind):
          struct.unpack_from('<H',pe,off+92)[0] == (10 if kind == 9 else 11), 'PE type: '+name)
 
 
-def inspect(fd, expected):
+def check_logger(main):
+    rows = list(files(main))
+    plugin = '8D4E7F50-3A2C-4C9A-9E1B-50C4C8472D41'
+    protocol = uuid.UUID('434f695c-ef26-4a12-9eba-ddef0097497c').bytes_le
+    exporters = [(k,v) for g,k,v in rows if g == plugin]
+    need(len(exporters) == 1 and exporters[0][0] == 7, 'missing or duplicate AdvancedLogDxe')
+    verify_driver(exporters[0][1], 'AdvancedLogDxe', 7)
+    need(protocol in exporters[0][1], 'missing logger dependency')
+    cores = [v for _,k,v in rows if k == 5]
+    need(len(cores) == 1 and protocol in cores[0], 'DXE Core lacks logger protocol')
+    for name in ('UniXNU', 'UniXNUDxe', 'UniXNURamDiskDxe'):
+        ident, kind = REQUIRED[name]
+        clients = [v for g,k,v in rows if (g,k) == (ident,kind)]
+        need(len(clients) == 1 and protocol in clients[0], 'logger client: '+name)
+
+
+def inspect(fd, expected, logger=False):
     compact, = [v for g,k,v in files(fd) if (g,k)==(fv.WRAPPER,11)]
     main = unpack(compact)
     need(sha(main) == expected, 'embedded FVMAIN differs from same-build output')
     free = fv.check(fd, main)
+    if logger:
+        check_logger(main)
     rows = list(files(main))
     for name, (ident,kind) in REQUIRED.items():
         parts = [(k,v) for g,k,v in rows if g == ident]
@@ -99,6 +117,7 @@ def main():
     p.add_argument('folder',type=Path)
     p.add_argument('--sha256',required=True)
     p.add_argument('--report',type=Path)
+    p.add_argument('--require-logger',action='store_true')
     args=p.parse_args()
     need(verify_local(args.folder)==args.sha256,'different image')
     image=(args.folder/IMAGE).read_bytes()
@@ -109,7 +128,9 @@ def main():
     need(decoder.eof and len(data)==meta['shim_bytes']+(3<<20),'shim extent')
     fd=data[meta['shim_bytes']:]
     need(sha(fd)==meta['fd_sha256'],'FD changed')
-    result=inspect(fd,meta['separate_fvmain_sha256'])
+    result=inspect(fd,meta['separate_fvmain_sha256'],logger=args.require_logger)
+    if args.require_logger:
+        result['logger_linkage_checked']=True
     result.update(device='NX729J', run_id=meta['run_id'],revision=meta['revision'],
                   image_sha256=args.sha256,signature_placeholder=True,xnu_included=False,
                   hardware_tested=False,storage_validated=False)

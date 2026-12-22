@@ -351,6 +351,9 @@ jobs:
           cp device/docs/pins.json probe/docs/
           cp device/scripts/check-nx729j-firmware.py probe/scripts/
           python3 device/scripts/stage-uefi.py uefi
+      - name: Stage NX729J memory logger and QR exporter in sealed probe
+        if: startsWith(github.event.head_commit.message, '[sealed-20f66] ')
+        run: python3 device/targets/ios-16.5-20F66/stage_logger.py uefi probe
       - name: Build NX729J DEBUG firmware only
         id: fd
         run: |
@@ -374,6 +377,15 @@ jobs:
           export PATH="$PWD/uefi-tools:$PATH"
           python3 -m pip install --only-binary=:all: 'PyNaCl==1.6.2'
           python3 device/targets/ios-16.5-20F66/test_empty_boot.py uefi
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0,'device/targets/ios-16.5-20F66')
+          from check_embedded import inspect, sha
+          fv = Path('uefi/Build/nx729jPkg/DEBUG_CLANGPDB/FV')
+          inspect((fv/'SILICIUM_UEFI.fd').read_bytes(), sha((fv/'FVMAIN.Fv').read_bytes()), logger=True)
+          print('::notice::NX729J: AdvancedLogDxe, DXE Core and client protocol references verified; runtime pending')
+          PY
           python3 device/targets/ios-16.5-20F66/empty_boot.py UniXNU probe uefi --seal-ci | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Retain only the sealed image for one day
         if: startsWith(github.event.head_commit.message, '[sealed-20f66] ')
