@@ -79,14 +79,14 @@
  	}
 +#if XNU_QCOM_USB_DEBUG
 +	/* Keep PE_kputc (including the video fallback) owned by XNU. */
-+	static const char before[] = "\nNX729J 45F INIT ENTER\n";
++	static const char before[] = "\nNX729J 45G INIT ENTER\n";
 +	(void)qcom_usb_debug_write(before, sizeof(before) - 1);
 +	if (qcom_usb_debug_init()) {
-+		static const char hello[] = "\nNX729J USB 45F START\n";
++		static const char hello[] = "\nNX729J USB 45G START\n";
 +		nx_usb_live = true;
 +		(void)qcom_usb_debug_write(hello, sizeof(hello) - 1);
 +	} else {
-+		static const char failed[] = "\nNX729J 45F INIT INACTIVE\n";
++		static const char failed[] = "\nNX729J 45G INIT INACTIVE\n";
 +		(void)qcom_usb_debug_write(failed, sizeof(failed) - 1);
 +	}
 +	qcom_early_kprintf = false;
@@ -313,11 +313,11 @@
 +		struct qcom_usb_debug_status nx = { .phase = 0xffffffffu };
 +		qcom_usb_debug_get_status(&nx);
 +		if (nx.phase == 0xffffffffu) {
-+			printf("\nNX729J 45F USB snapshot unavailable\n");
++			printf("\nNX729J 45G USB snapshot unavailable\n");
 +		} else {
-+			printf("\nNX729J 45F USB stage=%u phase=%u err=%u q=%u core=%d\n",
++			printf("\nNX729J 45G USB stage=%u phase=%u err=%u q=%u core=%d\n",
 +			    nx.nx_stage, nx.phase, nx.error, nx.qcom_result, nx.core_result);
-+			printf("45F wait=%u seen=0x%x polls=%u io=%u domain=%u/%u restore=%u\n",
++			printf("45G wait=%u seen=0x%x polls=%u io=%u domain=%u/%u restore=%u\n",
 +			    nx.nx_wait, nx.nx_seen, nx.poll_calls, nx.io_failed,
 +			    nx.domain_stage, nx.domain_result, nx.restore_result);
 +		}
@@ -326,3 +326,65 @@
  
  	/*
  	 *	Initialize the shared region module.
+--- a/libkern/c++/OSKext.cpp
++++ b/libkern/c++/OSKext.cpp
+@@ -73,6 +73,7 @@
+ 
+ #include <libkern/OSKextLibPrivate.h>
+ #include <libkern/c++/OSKext.h>
++#include <libkern/crypto/crypto.h>
+ #include <libkern/c++/OSLib.h>
+ 
+ #include <IOKit/IOLib.h>
+@@ -8193,6 +8194,24 @@
+ 
+ /*********************************************************************
+ *********************************************************************/
++/* NX729J 45G: observe registration timing only. No address or key data. */
++static void
++nx45g_trace_start(const char *name, const char *event, int status)
++{
++	if (!name || (strcmp(name, "com.apple.kec.corecrypto") != 0 &&
++	    strcmp(name, "com.apple.kext.CoreTrust") != 0 &&
++	    strcmp(name, "com.apple.iokit.IOCryptoAcceleratorFamily") != 0 &&
++	    strcmp(name, "com.apple.security.AppleImage4") != 0)) {
++		return;
++	}
++#if XNU_KERNEL_PRIVATE
++	const int ready = crypto_init ? 1 : 0;
++#else
++	const int ready = -1;
++#endif
++	printf("NX729J 45G KEXT %s %s init=%d rc=%d\n", name, event, ready, status);
++}
++
+ OSReturn
+ OSKext::start(bool startDependenciesFlag)
+ {
+@@ -8201,6 +8220,7 @@
+ 	unsigned int                        i, count;
+ 	void                              * kmodStartData = NULL;
+ 
++	nx45g_trace_start(getIdentifierCString(), "request", 0);
+ 	if (isStarted() || isInterface() || isKernelComponent()) {
+ 		result = kOSReturnSuccess;
+ 		goto finish;
+@@ -8281,8 +8301,10 @@
+ 
+ 	// Drop a log message so logd can grab the needed information to decode this kext
+ 	OSKextLogKextInfo(this, kmod_info->address, kmod_info->size, firehose_tracepoint_code_load);
++	nx45g_trace_start(getIdentifierCString(), "deps-ready", 0);
+ 	result = OSRuntimeInitializeCPP(this);
+ 	if (result == KERN_SUCCESS) {
++		nx45g_trace_start(getIdentifierCString(), "entry", 0);
+ 		result = startfunc(kmod_info, kmodStartData);
+ 	}
+ 
+@@ -8312,6 +8334,7 @@
+ 	}
+ 
+ finish:
++	nx45g_trace_start(getIdentifierCString(), "return", (int)result);
+ 	return result;
+ }
+ 

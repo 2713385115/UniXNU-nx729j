@@ -1,7 +1,7 @@
-name: NX729J 20F66 USB log 45F
+name: NX729J 20F66 KEXT diagnostics 45G
 on:
   push:
-    branches: ['port/nx729j-20f66-usblog-45f']
+    branches: ['port/nx729j-20f66-kextdiag-45g']
 
 permissions:
   contents: read
