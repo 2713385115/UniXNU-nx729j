@@ -13,6 +13,7 @@ jobs:
     runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 240
     env:
+      STAGE3: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 ') }}
       JOINT: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') }}
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_UPGRADE: '1'
@@ -158,6 +159,9 @@ jobs:
           cp device/docs/pins.json probe/docs/
           cp device/scripts/check-nx729j-firmware.py probe/scripts/
           python3 device/scripts/stage-uefi.py uefi
+      - name: Keep the stage 2 logger in the payload test
+        if: env.STAGE3 == 'true'
+        run: python3 device/targets/ios-16.5-20F66/stage_logger.py uefi probe
       - name: Build UniXNU package for AARCH64 DEBUG
         if: env.JOINT == 'true'
         id: package
@@ -179,7 +183,25 @@ jobs:
         timeout-minutes: 8
         run: |
           set -euo pipefail
-          python3 device/targets/ios-16.5-20F66/handoff.py UniXNU probe uefi --fat | tee -a "$GITHUB_STEP_SUMMARY"
+          args=(--fat)
+          if [[ "$STAGE3" == true ]]; then
+            export PATH="$PWD/uefi-tools:$PATH"
+            tool=$(python3 -c 'from pathlib import Path; print(next(p.resolve() for root in ("UniXNU","uefi") for p in Path(root).rglob("BaseTools/Source/C/bin/TianoCompress") if p.is_file()))')
+            test -n "$tool" && test -x "$tool" || { echo '::error::TianoCompress missing'; exit 1; }
+            export PATH="$(dirname "$tool"):$PATH"
+            python3 -m pip install --only-binary=:all: 'PyNaCl==1.6.2'
+            args+=(--stage3)
+          fi
+          python3 device/targets/ios-16.5-20F66/handoff.py UniXNU probe uefi "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Retain only encrypted stage 3 transport for one day
+        if: env.STAGE3 == 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: nx729j-stage3-sealed
+          path: NX729J-20F66-stage3.sealed
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
       - name: Identify package or firmware failure
         if: failure() && (steps.package.outcome == 'failure' || steps.joint_fd.outcome == 'failure')
         run: |

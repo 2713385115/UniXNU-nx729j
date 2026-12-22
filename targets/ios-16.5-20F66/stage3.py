@@ -1,0 +1,166 @@
+"""NX729J stage 3: logging-enabled payload probe. No device operations."""
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import tomllib
+import zlib
+
+import check_embedded
+from empty_boot import DEVICE, DTB, SHIM, PAGE, LIMIT, PINS, Q, git, need, sha, seal
+from fat_probe import ARGS, MIB
+
+PREFIX = '[handoff-20f66] stage3 '
+SEALED = 'NX729J-20F66-stage3.sealed'
+IMAGE = 'NX729J-20F66-stage3.img'
+KERNEL = 'Payloads/kernel.macho'
+FAT_BYTES = MIB << 20
+CHUNK = 1 << 20
+FD_SIZE = 3 << 20
+CONFIG = b'''version = 1
+[boot]
+timeout = -1
+default = "tools"
+[ui]
+title = "NX729J 20F66 - Stage 3"
+[kits]
+autoload = false
+[[entry]]
+id = "tools"
+title = "Tools"
+type = "action"
+action = "tools"
+[[entry]]
+id = "xnu"
+title = "XNU - iOS 16.5 (20F66)"
+type = "xnu"
+path = "Payloads/kernel.macho"
+args = "-v serial=3 cpus=1"
+confirm = "Start test kernel without a system volume?"
+[[entry]]
+id = "reset"
+title = "Restart"
+type = "action"
+action = "reset"
+[[entry]]
+id = "shutdown"
+title = "Power off"
+type = "action"
+action = "shutdown"
+'''
+
+
+def expected_files(kernel, adt, trust):
+    cfg = tomllib.loads(CONFIG.decode('ascii'))
+    tools, xnu, reset, off = cfg['entry']
+    need(cfg['boot'] == {'timeout': -1, 'default': 'tools'} and not cfg['kits']['autoload'],
+         'stage3 default')
+    for entry, action in [(tools, 'tools'), (reset, 'reset'), (off, 'shutdown')]:
+        need(entry['type'] == 'action' and entry['id'] == entry['action'] == action, 'action')
+    need(xnu['type'] == xnu['id'] == 'xnu' and xnu['args'] == ' '.join(ARGS)
+         and xnu['path'] == KERNEL and xnu['confirm'] and 'initrd' not in xnu, 'xnu menu')
+    return {'unixnu.toml': CONFIG, KERNEL: kernel, KERNEL+'.adt': adt, KERNEL+'.trustcache': trust}
+
+
+def check_chunks(packed):
+    need(24 <= len(packed) <= LIMIT and len(packed) % PAGE == 0, 'mailbox length')
+    need(struct.unpack_from('<8sQII', packed) == (b'UNXNFAT1', FAT_BYTES, CHUNK, MIB),
+         'FAT geometry')
+    pos = 24 + MIB*8
+    for i in range(MIB):
+        offset, n = struct.unpack_from('<II', packed, 24 + i*8)
+        end = offset+n
+        need(offset == pos and n > 8 and end <= len(packed), 'chunk bounds')
+        need(struct.unpack_from('<II', packed, offset) == (n-8, CHUNK), 'EFI block lengths')
+        pos = (end+7) & ~7
+        need(not any(packed[end:pos]), 'chunk padding')
+    need(((end+PAGE-1) & ~(PAGE-1)) == len(packed) and not any(packed[end:]), 'mailbox end')
+
+
+def unpack(image, record):
+    need(2*PAGE < len(image) <= LIMIT and image[:8] == b'ANDROID!', 'v4 size/magic')
+    length, ram, osver, header = struct.unpack_from('<4I', image, 8)
+    version, = struct.unpack_from('<I', image, 40)
+    sig, = struct.unpack_from('<I', image, 1580)
+    end = PAGE+length
+    need((ram, osver, header, version, sig) == (0, 0, 1584, 4, PAGE) and length > 0
+         and len(image) == ((end+PAGE-1)//PAGE+1)*PAGE, 'boot header')
+    need(not any(image[24:40]+image[44:1580]+image[1584:PAGE]+image[end:]), 'padding')
+    body = image[PAGE:end]
+    dec = zlib.decompressobj(31)
+    raw = dec.decompress(body, LIMIT+1)
+    need(dec.eof and len(raw) <= LIMIT and sha(dec.unused_data) == PINS['firmware_dtb_sha256'],
+         'firmware DTB or gzip')
+    s = record['shim_bytes']
+    need(64 <= s < 65536 and s % 16 == 0 and len(raw) > s+FD_SIZE
+         and raw[56:60] == b'ARM\x64'
+         and struct.unpack_from('<QQ', raw, 8) == (0xA7100000,len(raw)), 'full ARM64 span')
+    fd, packed = raw[s:s+FD_SIZE], raw[s+FD_SIZE:]
+    check_chunks(packed)
+    expected = dict(image_sha256=sha(image), image_bytes=len(image), header_version=4,
+                    kernel_sha256=sha(body), fd_sha256=sha(fd), selected_fd_sha256=sha(fd),
+                    dtb_sha256=sha(dec.unused_data), ramdisk_encoding='uefi-chunks',
+                    ramdisk_bytes=0, ramdisk_decoded_bytes=FAT_BYTES, hardware_tested=False)
+    for key, value in expected.items():
+        need(record.get(key) == value, 'boot record: '+key)
+    check_embedded.inspect(fd, record['separate_fvmain_sha256'], logger=True)
+    return packed
+
+
+def readback(decoded, tmp, expected):
+    root = tmp/'decoded'
+    root.mkdir()
+    subprocess.run(['mcopy', '-i', decoded, '-s', '::/EFI', root], check=True,
+                   env=dict(os.environ, MTOOLS_SKIP_CHECK='1', TZ='UTC'))
+    actual = {p.relative_to(root).as_posix(): p.read_bytes()
+              for p in root.rglob('*') if p.is_file()}
+    need(actual == {'EFI/UniXNU/'+k:v for k,v in expected.items()}, 'final FAT contents')
+
+
+def export(ctx, fw, tmp, kernel, adt, trust):
+    from unixnu import bootimg, payload, ramdisk
+    need(os.getenv('GITHUB_ACTIONS') == 'true' and os.environ['GITHUB_RUN_ATTEMPT'] == '1',
+         'first run only')
+    revision = git(DEVICE,'rev-parse','HEAD').decode().strip()
+    subject = git(DEVICE,'log','-1','--format=%s').decode().strip()
+    need(revision == os.environ['GITHUB_SHA'] and subject.startswith(PREFIX), 'not requested')
+    need(git(fw,'rev-parse','HEAD').decode().strip() == PINS['uefi'], 'firmware version')
+    for name in [SHIM, DTB, 'Resources/Configs/nx729j.toml', 'Resources/Scripts/mkbootimg.py']:
+        need((fw/name).read_bytes() == git(fw,'show','HEAD:'+name), 'original '+name)
+    need(b'0x315441464E584E55' in (fw/SHIM).read_bytes(), 'need full payload shim')
+    need(ctx.board['bootimg']['image'] == dict(header_version=4, embed_ramdisk_in_kernel=True,
+         ramdisk_compression='uefi-chunks'), 'unexpected boot transport')
+    files = expected_files(kernel, adt, trust)
+    stage = tmp/'stage3'
+    for name, data in files.items():
+        f = stage/'EFI/UniXNU'/name
+        f.parent.mkdir(parents=True,exist_ok=True)
+        f.write_bytes(data)
+    fat = tmp/'stage3.fat'
+    payload.write_volume(stage, fat, 'NX729JTEST', MIB)
+    fv = fw/'Build/nx729jPkg/DEBUG_CLANGPDB/FV'
+    out = tmp/IMAGE
+    bootimg.build(ctx, fw, fv/'SILICIUM_UEFI.fd', fw/DTB, fat, out)
+    record = json.loads((tmp/'boot.json').read_bytes())
+    record.update(device='NX729J', os='ios-16.5-20F66', stage=3, xnu_included=True,
+                  unixnu_revision=Q['unixnu_revision'], uefi_revision=PINS['uefi'],
+                  separate_fvmain_sha256=sha((fv/'FVMAIN.Fv').read_bytes()),
+                  root_volume=False, data_volume=False, signature_placeholder=True,
+                  menu_default='tools', file_sha256={k:sha(v) for k,v in files.items()})
+    image = out.read_bytes()
+    packed = unpack(image, record)
+    encoded, decoded = tmp/'encoded.bin', tmp/'decoded.fat'
+    encoded.write_bytes(packed)
+    ramdisk.decode(encoded, decoded, fw, ctx.tree)
+    need(decoded.stat().st_size == FAT_BYTES and decoded.read_bytes() == fat.read_bytes(),
+         'full FAT round trip')
+    readback(decoded,tmp,files)
+    record.update(fat_sha256=sha(decoded.read_bytes()), packed_sha256=sha(packed),
+                  packed_bytes=len(packed), fat_checked=True)
+    ciphertext = seal(image, json.dumps(record).encode(), subject[len(PREFIX):], revision,
+                      os.environ['GITHUB_RUN_ID'])
+    with Path(SEALED).open('xb') as f:
+        f.write(ciphertext)
+    print(f"::notice::NX729J stage3 sealed: bytes={len(image)} sha256={sha(image)} "
+          f"fat={record['fat_sha256']} packed={len(packed)}; Tools default; not boot tested")

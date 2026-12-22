@@ -471,3 +471,18 @@ UniXNU 相关组件单独启用 DEBUG_INFO，保留平台串口后端。无固�
 不等价于安装协议或成功采集。实机选择 Tools → Advanced Logger；
 在复位之前用另一台设备连续扫码保存 .log，检查 UNIXNU: 和驱动状态。
 没有该项与出现 no log 分别记录。不要将实际日志、设备标识或分区备份提交至仓库。
+
+### 阶段 3：独立的 20F66 带负载菜单试验
+
+[第 35 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50951717390) 主机校验通过。
+设备持有人报告菜单与二维码可用，单帧包含 DXE 加载记录，不足以确认全部驱动状态。原始记录不进入仓库。
+
+[官方阶段 3](https://unixnu.com/zh/porting/bring-up)：仅显式提交标记
+**[handoff-20f66] stage3 接收公钥** 在联合构建中使用 stage_logger.py 及
+**handoff.py UniXNU probe uefi --fat --stage3**。保持原版完整 BootShim，
+由上游 payload.write_volume 和 bootimg.build 写入自定义菜单和 UNXNFAT1 传输。
+检查头部、固件、DTB、分块范围、解压全卷和四个文件后仅上传密文一天。
+此前的 --fat 独立检查和空载工作流仍不生成此类产物。
+
+入口标记 NX729J 20F66 - Stage 3，默认 Tools，XNU 需要确认。先核对菜单和日志中的
+配置路径、内存盘及驱动状态；内核交接属下一阶段，未包含根卷和 Data。不要将空载校验器用于本镜像。

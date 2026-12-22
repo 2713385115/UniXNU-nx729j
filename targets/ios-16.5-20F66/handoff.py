@@ -1,4 +1,4 @@
-"""Static check of same-run NX729J boot inputs. Optional FAT round trip, never a boot image."""
+"""Static check of same-run NX729J boot inputs. Optional verified FAT and sealed stage 3 transport."""
 import ctypes as ct
 import hashlib
 import json
@@ -182,7 +182,7 @@ def check_package(work):
              struct.unpack_from('<H',b,off+24+68)[0]==subsystem, 'package PE: '+name)
 
 
-def main(u, board, fw, *, fat=False):
+def main(u, board, fw, *, fat=False, stage3=False):
     sys.path.insert(0,str(u/'scripts'))
     from unixnu import cli
     ctx = cli.Context(cli.parser().parse_args(['build','kernel','-D',str(board),'--os',OS]))
@@ -207,6 +207,10 @@ def main(u, board, fw, *, fat=False):
             import fat_probe
             tree = fat_probe.build(ctx,tmp,image,tree,cache)
         probe(db/'DarwinBootPkg/Driver',tmp,image,tree,plain,cache)
+        if stage3:
+            need(fat, 'stage3 requires prior FAT verification')
+            from stage3 import export
+            export(ctx,fw,tmp,image,tree,cache)
 
 
 if __name__ == '__main__':
@@ -215,8 +219,9 @@ if __name__ == '__main__':
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('paths', nargs=3, type=Path, metavar='PATH')
         parser.add_argument('--fat', action='store_true')
+        parser.add_argument('--stage3',action='store_true')
         options = parser.parse_args()
-        main(*(s.resolve() for s in options.paths), fat=options.fat)
+        main(*(s.resolve() for s in options.paths), fat=options.fat, stage3=options.stage3)
     except Exception as exc:
         label = type(exc).__name__
         if type(exc) is ValueError and str(exc).isascii() and len(str(exc)) <= 70:
