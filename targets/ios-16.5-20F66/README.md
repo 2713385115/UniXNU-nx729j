@@ -601,3 +601,7 @@ BCM2837.h 的 0x3c0fc000、0x4000 调用 ml_io_map_wcomb，随后有读和清零
 
 仍用 console9，仅菜单改为 NX729J 20F66 - Console DT 9s，计时点、延迟和启动参数不变。
 若仍不重启，应在调用前单独取证，不能预设故障位于函数内。没有存储写入器或系统卷。
+
+同 SoC 的 [fuxi 移植记录](https://github.com/UniXNU/UniXNU/blob/62815157e9bd44a910fa8c727ad0f631d834796f/docs/zh/devices/fuxi-kashewaro.md#L165)
+也记录了固定 panic 地址与主机检查方法。其系统版本与本机不同，不作为 NX729J 的实机证据。
+第 44 轮 51000227592 因托管 macOS 未分配而取消，无编译或设备结果。使用相同构建输入重试。
