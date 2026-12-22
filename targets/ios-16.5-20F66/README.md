@@ -389,3 +389,15 @@ python3 device/targets/ios-16.5-20F66/empty_boot.py UniXNU probe uefi
 独立解包检查 v4、ARM64 头、FD、固件 DTB、空 ramdisk、报告摘要与原厂 96 MiB 参考上限。
 mkbootimg 的 4096 字节全零签名占位不等于有效签名。临时镜像随检查结束删除，不上传。
 这不是 9008 方案；不证明 ABL 接受、固件显示、菜单或存储可用。
+
+### 负载回读通过；固件日志准备情况
+
+[第 28 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50937003650/job/157243321129) 同轮通过预链接、固件、64 MiB FAT 回读和 DarwinBoot 主机检查，
+[结果](payload-run28.json)仅记录本轮摘要。未执行 EFI 内存分配或设备启动。
+
+按[日志集成指南](https://unixnu.com/zh/porting/log-capture)复核，固定固件的
+SiliciumPkg.dsc.inc 在 DEBUG 下使用 BaseDebugLibSerialPort 和 FrameBufferSerialPortLib，
+只是源码中的输出路径，不代表屏幕可见。UniXNU 内置配置包括 Tools；当前 NX729J 固件
+未接入 AdvancedLogDxe 和 Advanced Logger 收集端。固定 Mu Plus 版本具有
+AdvancedLoggerAccessLib 和 QrEncoderLib；仅添加菜单不能建立日志协议。
+下一步独立验证 DXE 日志收集、插件加载与导出，再考虑内核交接测试。

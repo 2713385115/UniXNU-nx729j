@@ -1,5 +1,7 @@
 ## 当前分支：iOS 16.5 20F66 / iPhone X（iPhone10,6 / D221AP）（只做输入与构建适配验证）
 
+[第 28 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50937003650/job/157243321129)通过 64 MiB FAT 负载回读及 DarwinBoot 主机检查（[摘要](targets/ios-16.5-20F66/payload-run28.json)）。无根卷、Data 或实机启动结果。
+
 [第 26 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50933890443/job/157232860297)同轮通过 XNU、静态预链接、package、DEBUG 固件及 DarwinBoot 主机解析（[摘要](targets/ios-16.5-20F66/handoff-run26.json)）。尚未验证实际 EFI 分配或系统启动。
 
 见 [20F66 说明](targets/ios-16.5-20F66/README.md) 和 [验证报告](targets/ios-16.5-20F66/qualification.json)。
