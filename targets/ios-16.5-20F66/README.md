@@ -1,6 +1,6 @@
 # NX729J · iPhone X (iPhone10,6 / D221AP) · iOS 16.5 (20F66)
 
-本目录包含主机输入检查与云端静态预链接验证，不能打包或刷写。系统版本固定，不通过修改版本字符串代替系统移植。
+本目录包含主机输入检查、云端预链接与阶段 3 测试镜像的组装检查，不提供系统卷或设备写入工具。系统版本固定，不通过修改版本字符串代替系统移植。
 参考 [迁移第 2 步](https://unixnu.com/zh/porting/migration)、[移植第 4 步](https://unixnu.com/zh/porting/steps)
 和 [预链接指南](https://unixnu.com/zh/concepts/prelink)。UniXNU 733ec93c 没有现成的 20F66 profile。
 本地解析使用完整名称 ios-16.5-20F66；上游 --os 16 的短名称按 iPadOS 寻找，不能用来选择本目标。
@@ -486,3 +486,19 @@ UniXNU 相关组件单独启用 DEBUG_INFO，保留平台串口后端。无固�
 
 入口标记 NX729J 20F66 - Stage 3，默认 Tools，XNU 需要确认。先核对菜单和日志中的
 配置路径、内存盘及驱动状态；内核交接属下一阶段，未包含根卷和 Data。不要将空载校验器用于本镜像。
+
+### Run 37
+
+[云构建](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50956903346/job/157309722316) · 源码 <code>4c501339ade729749c00974daa586843e764db90</code>。
+
+- **主机**：11,902,976 字节 Android v4 镜像。下载解密后，64 个分块解出 64 MiB FAT；
+  核对了配置、预链接内核、ADT 和原版信任缓存。镜像 SHA-256 为
+  <code>ba2de7e547d940222f5739360474f517351ab2f271284f8b31e4a4f6aa979aea</code>。
+- **实机**：仅更新 boot_a，完整 96 MiB 回读与预期逐字节一致，boot_b 和对应 LUN 主备 GPT 未变。
+  重启命令未收到肯定回执，未重复发送。设备持有人随后确认 <code>NX729J 20F66 - Stage 3</code>、
+  <code>config: \EFI\UniXNU\unixnu.toml</code> 和 <code>XNU - iOS 16.5 (20F66)</code> 均可见，菜单未显示错误。
+- **范围**：这证明固件读取了负载配置。文件摘要来自主机检查，非加载器实机测量。
+  未取得本轮完整固件日志，不据此判定驱动、内核或用户态正常。
+- **下一步**：按[日志抓取](https://unixnu.com/zh/porting/log-capture#qr-logs)保存固件日志，
+  再按[阶段 4](https://unixnu.com/zh/porting/bring-up)观察 DarwinBoot。
+  若拒绝并返回菜单，先保存错误，勿先复位。没有系统卷或 Data，不以进入桌面为测试目标。

@@ -1,4 +1,8 @@
-## 当前分支：iOS 16.5 20F66 / iPhone X（iPhone10,6 / D221AP）（只做输入与构建适配验证）
+## 当前分支：iOS 16.5 20F66 / iPhone X（iPhone10,6 / D221AP）（阶段 3：实机菜单）
+
+[第 37 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50956903346/job/157309722316) 已生成带预链接 XNU、ADT 和原版信任缓存的组合测试镜像。
+设备持有人确认菜单标题、配置路径和 XNU 入口均符合预期，未见菜单报错。
+[实测范围和下一检查点](targets/ios-16.5-20F66/README.md#run-37)：未验证 DarwinBoot 交接、内核入口或用户态；镜像不含系统卷或 Data。
 
 [第 31 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50944124910/job/157267254587)通过独立空负载 v4 镜像的主机打包与回读（[摘要](targets/ios-16.5-20F66/empty-run31.json)）。仅 DEBUG 固件，不含 XNU，未保留镜像，未实机启动。
 
@@ -7,7 +11,7 @@
 [第 26 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50933890443/job/157232860297)同轮通过 XNU、静态预链接、package、DEBUG 固件及 DarwinBoot 主机解析（[摘要](targets/ios-16.5-20F66/handoff-run26.json)）。尚未验证实际 EFI 分配或系统启动。
 
 见 [20F66 说明](targets/ios-16.5-20F66/README.md) 和 [验证报告](targets/ios-16.5-20F66/qualification.json)。
-20F66 通过临时配置解析和 22 项有序补丁检查。[第二十二轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50927054636/job/157209696945)使用主机侧 IIG、保留 24 字节 IORPC，已通过内核编译、静态预链接及候选校验（[报告](targets/ios-16.5-20F66/prelink-run22.json)）。[第十八轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50902806765/job/157127326580)通过原生内核构建及独立产物检查。[第二十轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50920490479/job/157187705588)通过 20F66 静态预链接和候选文件校验（[报告](targets/ios-16.5-20F66/prelink-run20.json)）。[第 24 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50930299480/job/157220679915)单独构建并检查 3 MiB NX729J DEBUG 固件（[报告](targets/ios-16.5-20F66/firmware-run24.json)）。未生成含 XNU 的完整启动镜像、未验证运行时，不可用于刷写。云端试编译使用 [ios165.yml](.github/workflows/ios165.yml)。以下 21H461 内容和 package.yml 仅作旧基线，不用于 16.5。
+20F66 通过临时配置解析和 22 项有序补丁检查。[第二十二轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50927054636/job/157209696945)使用主机侧 IIG、保留 24 字节 IORPC，已通过内核编译、静态预链接及候选校验（[报告](targets/ios-16.5-20F66/prelink-run22.json)）。[第十八轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50902806765/job/157127326580)通过原生内核构建及独立产物检查。[第二十轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50920490479/job/157187705588)通过 20F66 静态预链接和候选文件校验（[报告](targets/ios-16.5-20F66/prelink-run20.json)）。[第 24 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50930299480/job/157220679915)单独构建并检查 3 MiB NX729J DEBUG 固件（[报告](targets/ios-16.5-20F66/firmware-run24.json)）。以上第 24 轮及之前的结果不包含组合启动镜像。云端试编译使用 [ios165.yml](.github/workflows/ios165.yml)。以下 21H461 内容和 package.yml 仅作旧基线，不用于 16.5。
 
 ---
 
