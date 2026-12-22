@@ -38,7 +38,7 @@ def layout(script, image):
     return pc, first, mmu, caves, off, api['branch']
 
 
-def vm_call(api, image, *, pe12=False, serial9=False):
+def vm_call(api, image, *, pe12=False, serial9=False, console9=False):
     # Read this exact Mach-O's LC_SYMTAB; no site addresses from a previous build.
     i, table = 32, None
     for _ in range(struct.unpack_from('<I', image, 16)[0]):
@@ -66,8 +66,8 @@ def vm_call(api, image, *, pe12=False, serial9=False):
     def locate(name, occurrence=1):
         return api['find_call'](image, symbols, '_arm_init', name, occurrence)
     vm = locate('_arm_vm_init')
-    need(not (pe12 and serial9), 'one timed call')
-    if not (pe12 or serial9):
+    need(sum((pe12, serial9, console9)) <= 1, 'one timed call')
+    if not (pe12 or serial9 or console9):
         return vm
     # Check the order in this build, not a hardcoded address or the first platform call.
     early = locate('_PE_init_platform')
@@ -76,6 +76,11 @@ def vm_call(api, image, *, pe12=False, serial9=False):
             locate('_PE_init_printf'), late, locate('_machine_startup')]
     need(early[1] == late[1] and all(a[0] < b[0] for a, b in zip(path, path[1:])),
          'unexpected platform call order')
+    if console9:
+        console, printf = path[3:5]
+        need(list(symbols.values()).count('_PE_create_console') == 1 and
+             console[0] + 8 == printf[0], 'unexpected console / printf layout')
+        return console
     if serial9:
         serial = path[2]
         inherit = locate('_PE_consistent_debug_inherit')
@@ -86,13 +91,13 @@ def vm_call(api, image, *, pe12=False, serial9=False):
     return late
 
 
-def check_timing(original, result, pc, mmu, off, branch, restored, vm_api=None, *, pe12=False, serial9=False):
+def check_timing(original, result, pc, mmu, off, branch, restored, vm_api=None, *, pe12=False, serial9=False, console9=False):
     # The pinned script puts the third checkpoint at the first instruction
     # after the SCTLR read-back check, with its timer literal at byte 64.
     site, timer = mmu + 0x20, pc + 0x138
     first, delay = 0xd2a00600, 6
     if vm_api is not None:
-        site, target = vm_call(vm_api, original, pe12=pe12, serial9=serial9)
+        site, target = vm_call(vm_api, original, pe12=pe12, serial9=serial9, console9=console9)
         timer = pc + 0x198
         need(vm_api['CAVES'][4] - vm_api['ENTRY_VA'] == timer-pc, 'call checkpoint layout')
         call = branch(site, target) | 0x80000000
@@ -117,6 +122,10 @@ def check_timing(original, result, pc, mmu, off, branch, restored, vm_api=None, 
     restored[off(site):off(site)+4] = original[off(site):off(site)+4]
     restored[pos:pos+72] = original[pos:pos+72]
     if vm_api is not None:
+        if console9:
+            return dict(mode='post-console-9s', reset=True, reset_after='_PE_create_console',
+                        reset_in='_arm_init', occurrence=1, call_va=hex(site), callee_va=hex(target),
+                        reset_delay_seconds=9, assumed_counter_hz=19200000)
         if serial9:
             return dict(mode='post-serial-9s', reset=True, reset_after='_serial_init',
                         reset_in='_arm_init', occurrence=1, call_va=hex(site), callee_va=hex(target),
@@ -132,8 +141,8 @@ def check_timing(original, result, pc, mmu, off, branch, restored, vm_api=None, 
                 reset_delay_seconds=6, assumed_counter_hz=19200000)
 
 
-def check(script, original, result, *, mmu6=False, vm9=False, pe12=False, serial9=False):
-    need(sum((mmu6, vm9, pe12, serial9)) <= 1, 'one reset checkpoint')
+def check(script, original, result, *, mmu6=False, vm9=False, pe12=False, serial9=False, console9=False):
+    need(sum((mmu6, vm9, pe12, serial9, console9)) <= 1, 'one reset checkpoint')
     need(len(result) == len(original), 'probe size')
     pc, first, mmu, caves, off, branch = layout(script, original)
     restored = bytearray(result)
@@ -146,9 +155,9 @@ def check(script, original, result, *, mmu6=False, vm9=False, pe12=False, serial
         for address, length in ((site, 4), (cave, size)):
             i = off(address)
             restored[i:i+length] = original[i:i+length]
-    vm_api = runpy.run_path(str(script), run_name='vm_probe') if vm9 or pe12 or serial9 else None
-    info = (check_timing(original, result, pc, mmu, off, branch, restored, vm_api, pe12=pe12, serial9=serial9)
-            if mmu6 or vm9 or pe12 or serial9 else
+    vm_api = runpy.run_path(str(script), run_name='vm_probe') if vm9 or pe12 or serial9 or console9 else None
+    info = (check_timing(original, result, pc, mmu, off, branch, restored, vm_api, pe12=pe12, serial9=serial9, console9=console9)
+            if mmu6 or vm9 or pe12 or serial9 or console9 else
             dict(mode='entry-colors-no-reset', reset=False))
     need(word(caves[1]+88) == 0xd5181000 and restored == original, 'unexpected kernel changes')
     return dict(**info, upstream_sha256=PIN,
@@ -156,8 +165,8 @@ def check(script, original, result, *, mmu6=False, vm9=False, pe12=False, serial
                 entry_va=hex(pc), before_mmu_va=hex(mmu))
 
 
-def instrument(upstream, tmp, image, *, mmu6=False, vm9=False, pe12=False, serial9=False):
-    need(sum((mmu6, vm9, pe12, serial9)) <= 1, 'one reset checkpoint')
+def instrument(upstream, tmp, image, *, mmu6=False, vm9=False, pe12=False, serial9=False, console9=False):
+    need(sum((mmu6, vm9, pe12, serial9, console9)) <= 1, 'one reset checkpoint')
     script = inspect_source(upstream)
     work = tmp/'diagnostic-copy.macho'
     with work.open('xb') as out:
@@ -169,9 +178,11 @@ def instrument(upstream, tmp, image, *, mmu6=False, vm9=False, pe12=False, seria
         opts = ['--reset-delay', '12', '--reset-after', '_PE_init_platform', '--in', '_arm_init', '--occurrence', '2']
     if serial9:
         opts = ['--reset-delay', '9', '--reset-after', '_serial_init', '--in', '_arm_init', '--occurrence', '1']
+    if console9:
+        opts = ['--reset-delay', '9', '--reset-after', '_PE_create_console', '--in', '_arm_init', '--occurrence', '1']
     subprocess.run([sys.executable, str(script), str(work), *opts], check=True)
     result = work.read_bytes()
-    evidence = check(script, image, result, mmu6=mmu6, vm9=vm9, pe12=pe12, serial9=serial9)
+    evidence = check(script, image, result, mmu6=mmu6, vm9=vm9, pe12=pe12, serial9=serial9, console9=console9)
     label = evidence["mode"] if evidence["reset"] else "no-reset"
     print(f"::notice::20F66 entry probe {label}: original=" + evidence['original_sha256'] +
           " diagnostic=" + evidence['diagnostic_sha256'])

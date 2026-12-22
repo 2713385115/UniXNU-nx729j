@@ -569,3 +569,16 @@ UniXNU 相关组件单独启用 DEBUG_INFO，保留平台串口后端。无固�
 菜单标题 NX729J 20F66 - Serial reset 9s，默认 Tools。手动选一次 XNU，记录品红到熄屏及是否返回菜单。
 若按期重启，说明路径符合串口初始化已返回，不代表有可读串口。之后再定位控制台初始化。
 若未重启，先测 _serial_init 调用前；不要假定已执行该调用或发生 panic。
+
+第 42 轮（a913182）实机观察到自动重启，未记录耗时，也未看到新文字。
+只读对照未发现可归属该次运行的 XNU 快照，固件复位信息不足以识别内核调用点。
+
+### 阶段 5：控制台创建返回试验
+
+仅显式 [handoff-20f66] stage3 entry console9 接收公钥 启用。固定上游脚本参数：
+<code>--reset-delay 9 --reset-after _PE_create_console --in _arm_init --occurrence 1</code>。
+检查 _serial_init、_PE_create_console、_PE_init_printf 与第二次 _PE_init_platform 在本轮内核中的调用顺序。
+本轮只有控制台创建函数返回后的一个复位点，不保留串口返回计时器。没有新增存储写入器或根卷。
+菜单 NX729J 20F66 - Console reset 9s，默认 Tools。仅手动选一次 XNU，记录品红到熄屏的时间。
+若按期重启，下一步区分 printf 与平台初始化；若不重启，先区分进入控制台之前与函数内。
+返回并不等于视频控制台已显示内容。

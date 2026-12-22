@@ -13,6 +13,8 @@ from fat_probe import ARGS, MIB
 
 PREFIX = '[handoff-20f66] stage3 '
 ENTRY_PREFIX = PREFIX + 'entry '
+CONSOLE9_PREFIX = ENTRY_PREFIX + 'console9 '
+CONSOLE9_IMAGE = 'NX729J-20F66-console9.img'
 SERIAL9_PREFIX = ENTRY_PREFIX + 'serial9 '
 SERIAL9_IMAGE = 'NX729J-20F66-serial9.img'
 PE12_PREFIX = ENTRY_PREFIX + 'pe12 '
@@ -84,7 +86,13 @@ SERIAL9_CONFIG = (ENTRY_CONFIG.replace(b'Entry probe', b'Serial reset 9s')
                            b'Run diagnostic? Reset 9s after serial_init returns.'))
 
 
-def expected_files(kernel, adt, trust, *, entry=False, mmu6=False, vm9=False, pe12=False, serial9=False):
+CONSOLE9_CONFIG = (ENTRY_CONFIG.replace(b'Entry probe', b'Console reset 9s')
+                   .replace(b'Start test kernel without a system volume?',
+                            b'Run diagnostic? Reset 9s after PE_create_console returns.'))
+
+
+def expected_files(kernel, adt, trust, *, entry=False, mmu6=False, vm9=False, pe12=False, serial9=False, console9=False):
+    need(not console9 or (entry and not any((mmu6, vm9, pe12, serial9))), 'console9 requires a single entry probe')
     need(not serial9 or (entry and not any((mmu6, vm9, pe12))), 'serial9 requires a single entry probe')
     need(not pe12 or (entry and not mmu6 and not vm9), 'PE2 requires a single entry probe')
     need(not vm9 or (entry and not mmu6), 'select a single entry probe')
@@ -96,6 +104,8 @@ def expected_files(kernel, adt, trust, *, entry=False, mmu6=False, vm9=False, pe
         config = PE12_CONFIG
     if serial9:
         config = SERIAL9_CONFIG
+    if console9:
+        config = CONSOLE9_CONFIG
     cfg = tomllib.loads(config.decode('ascii'))
     tools, xnu, reset, off = cfg['entry']
     need(cfg['boot'] == {'timeout': -1, 'default': 'tools'} and not cfg['kits']['autoload'],
@@ -179,6 +189,9 @@ def export(ctx, fw, tmp, kernel, adt, trust, *, diagnostic=None):
     serial9 = diagnostic is not None and diagnostic['mode'] == 'post-serial-9s'
     if serial9:
         prefix = SERIAL9_PREFIX
+    console9 = diagnostic is not None and diagnostic['mode'] == 'post-console-9s'
+    if console9:
+        prefix = CONSOLE9_PREFIX
     need(revision == os.environ['GITHUB_SHA'] and subject.startswith(prefix)
          and len(subject) == len(prefix)+64, 'not requested')
     need(git(fw,'rev-parse','HEAD').decode().strip() == PINS['uefi'], 'firmware version')
@@ -187,7 +200,7 @@ def export(ctx, fw, tmp, kernel, adt, trust, *, diagnostic=None):
     need(b'0x315441464E584E55' in (fw/SHIM).read_bytes(), 'need full payload shim')
     need(ctx.board['bootimg']['image'] == dict(header_version=4, embed_ramdisk_in_kernel=True,
          ramdisk_compression='uefi-chunks'), 'unexpected boot transport')
-    files = expected_files(kernel, adt, trust, entry=diagnostic is not None, mmu6=mmu6, vm9=vm9, pe12=pe12, serial9=serial9)
+    files = expected_files(kernel, adt, trust, entry=diagnostic is not None, mmu6=mmu6, vm9=vm9, pe12=pe12, serial9=serial9, console9=console9)
     stage = tmp/'stage3'
     for name, data in files.items():
         f = stage/'EFI/UniXNU'/name
@@ -205,7 +218,10 @@ def export(ctx, fw, tmp, kernel, adt, trust, *, diagnostic=None):
                   root_volume=False, data_volume=False, signature_placeholder=True,
                   menu_default='tools', file_sha256={k:sha(v) for k,v in files.items()})
     if diagnostic is not None:
-        need(diagnostic['diagnostic_sha256'] == sha(kernel) and diagnostic['reset'] is (mmu6 or vm9 or pe12 or serial9)
+        need(diagnostic['diagnostic_sha256'] == sha(kernel) and diagnostic['reset'] is (mmu6 or vm9 or pe12 or serial9 or console9)
+             and (not console9 or (diagnostic['reset_delay_seconds'] == 9 and
+                                   diagnostic['reset_after'] == '_PE_create_console' and
+                                   diagnostic['reset_in'] == '_arm_init' and diagnostic['occurrence'] == 1))
              and (not serial9 or (diagnostic['reset_delay_seconds'] == 9 and
                                   diagnostic['reset_after'] == '_serial_init' and
                                   diagnostic['reset_in'] == '_arm_init' and diagnostic['occurrence'] == 1))
