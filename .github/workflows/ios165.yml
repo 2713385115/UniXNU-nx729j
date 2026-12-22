@@ -274,7 +274,7 @@ jobs:
           fi
 
   firmware:
-    if: (startsWith(github.event.head_commit.message, '[firmware-20f66] ') || startsWith(github.event.head_commit.message, '[empty-20f66] ')) && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: (startsWith(github.event.head_commit.message, '[firmware-20f66] ') || startsWith(github.event.head_commit.message, '[empty-20f66] ') || startsWith(github.event.head_commit.message, '[sealed-20f66] ')) && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     runs-on: macos-26
     timeout-minutes: 45
     env:
@@ -366,6 +366,24 @@ jobs:
           export PATH="$PWD/uefi-tools:$PATH"
           python3 device/targets/ios-16.5-20F66/test_empty_boot.py uefi
           python3 device/targets/ios-16.5-20F66/empty_boot.py UniXNU probe uefi | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Seal verified empty UEFI image for this run
+        if: startsWith(github.event.head_commit.message, '[sealed-20f66] ')
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          export PATH="$PWD/uefi-tools:$PATH"
+          python3 -m pip install --only-binary=:all: 'PyNaCl==1.6.2'
+          python3 device/targets/ios-16.5-20F66/test_empty_boot.py uefi
+          python3 device/targets/ios-16.5-20F66/empty_boot.py UniXNU probe uefi --seal-ci | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Retain only the sealed image for one day
+        if: startsWith(github.event.head_commit.message, '[sealed-20f66] ')
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: nx729j-uefi-sealed
+          path: NX729J-UEFI.sealed
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
       - name: Identify failed firmware stage
         if: failure() && steps.fd.outcome == 'failure'
         run: |

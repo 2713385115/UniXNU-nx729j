@@ -407,3 +407,36 @@ AdvancedLoggerAccessLib 和 QrEncoderLib；仅添加菜单不能建立日志协�
 [运行记录](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50944124910/job/157267254587)及[摘要](empty-run31.json)：3 MiB DEBUG FD、224 字节临时
 BootShim 和固定固件 DTB 组成 2490368 字节 v4 测试镜像，ramdisk 为零，签名为占位。
 未与第 28 轮 FAT 组合，不含内核；检查后删除临时镜像。此结果不能证明设备接受镜像。
+
+## 本地留存准备 · NX729J UEFI 空负载
+
+状态：已完成导出和回读的合成测试。第 31 轮只留摘要；本机没有该轮镜像。
+本次没有上传或保留任何测试二进制，不接触设备。此功能不生成 iOS 系统卷。
+
+需要本地构建环境（可运行 UniXNU 固件流程的 macOS 或 Linux）、已准备的
+UniXNU、probe 和 uefi 源码树以及同次 DEBUG 构建的 SILICIUM_UEFI.fd、FVMAIN.Fv。
+以下从各检出目录的父目录执行。T 是本设备仓库的目标子目录，输出新目录的父目录必须存在。
+选择本机非同步、非网络、Git 仓库外的路径，不要放在原始分区备份目录。
+
+~~~sh
+T=nx729j-ios165/targets/ios-16.5-20F66
+python3 "$T/test_empty_boot.py" uefi
+python3 "$T/test_local_retention.py" uefi
+python3 "$T/empty_boot.py" UniXNU probe uefi --keep-local "$HOME/NX729J-UEFI-local-01"
+python3 "$T/empty_boot.py" --verify-local "$HOME/NX729J-UEFI-local-01"
+~~~
+
+不传 --keep-local 时仍在临时目录中验证后清理。导出模式拒绝 CI、Git 目录和已有目的地。
+只有镜像、固件外卷及独立 FVMAIN 检查通过后才创建目录，写入 NX729J-UEFI-empty-test.img、
+manifest.json 和 SHA256SUMS，随后再次从磁盘读取。中断或验证失败的目录不得使用；
+再试请换新目录。校验和只用于完整性检查，不证明签名、设备兼容性或可恢复性。
+保留控制台打印的摘要作为独立对照；没有 XNU 和 Data，不是刷机包。
+
+## 单次加密交付 · 空负载 UEFI
+
+只在本分支显式使用 [sealed-20f66] 加空格和一次性 64 位十六进制接收公钥时触发。
+不改变普通构建、[empty-20f66] 或本地导出。使用 PyNaCl 1.6.2 SealedBox 封装本轮
+校验通过的空负载测试镜像和精简清单，附提交号和运行 ID。只将 NX729J-UEFI.sealed
+作为 Actions 产物保留 1 天。私钥只在接收端；不上传明文镜像、设备备份、日志或 iOS 数据。
+接收端另核对 Actions 作业注解的镜像摘要、提交号、运行 ID 和本地回读结果。
+解密不代表固件签名或实机启动成功。离线合成测试：test_local_retention.py uefi --sealed。
