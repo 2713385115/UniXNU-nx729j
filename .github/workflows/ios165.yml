@@ -1,7 +1,7 @@
-name: NX729J 20F66 native XNU
+name: NX729J 20F66 USB log 45E
 on:
   push:
-    branches: ['port/nx729j-iphone-x-20f66']
+    branches: ['port/nx729j-20f66-usblog-45e']
 
 permissions:
   contents: read
@@ -104,6 +104,28 @@ jobs:
           echo "IIG=$RUNNER_TEMP/nx729j-iig/iig" >> "$GITHUB_ENV"
           echo "NX729J_IIG_SCRIPT=$tool" >> "$GITHUB_ENV"
           echo "NX729J_IIG_RESOURCE=$(xcrun --sdk iphoneos clang -print-resource-dir)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: xiaoleGun/QcomXnuUsbDebug
+          ref: e2e2b7c7c7499fa5ff504f6624f745eb54244d2a
+          path: usb-source
+          persist-credentials: false
+      - name: Stage pinned SM8550 CDC logging (no worker, no control, no reset)
+        run: |
+          set -euo pipefail
+          if ! brew list --versions llvm@22 >/dev/null; then brew install llvm@22; fi
+          llvm="$(brew --prefix llvm@22)/bin"
+          test -x "$llvm/llvm-ar" && test -x "$llvm/llvm-nm"
+          mod="$PWD/usb-log-only"
+          out="$RUNNER_TEMP/tmp/nx729j-usb-archive"
+          python3 device/targets/ios-16.5-20F66/build-nx-usblog.py stage usb-source "$mod"
+          {
+            echo "NX_USB_MODULE=$mod"
+            echo "NX_USB_LLVM=$llvm"
+            echo "NX_USB_ARCHIVES=$out"
+            echo "XNU_EXTRA_CFLAGS=-Wno-reserved-identifier -Wno-pre-c11-compat -Wno-missing-designated-field-initializers -Wno-suggest-override -Wno-unnecessary-virtual-specifier -Wno-suggest-destructor-override -Wno-ms-bitfield-padding -DXNU_QCOM_USB_DEBUG=1 -I$mod/include"
+            echo "XNU_EXTRA_LD_ARCHIVES=-Wl,-force_load,$out/libQcomXnuUsbDebug.a"
+          } >> "$GITHUB_ENV"
       - name: Compile native XNU 8796.121.2 for arm64
         id: compile
         run: |

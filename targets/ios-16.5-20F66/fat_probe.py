@@ -8,7 +8,7 @@ import tomllib
 
 from verify import need, read_apple
 
-ARGS = ['-v', 'serial=3', 'cpus=1']
+ARGS = ['-v', 'serial=0', 'cpus=1', 'qcom-usb-debug=1']
 MIB = 64
 
 

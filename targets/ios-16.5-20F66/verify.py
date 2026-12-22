@@ -16,7 +16,8 @@ JIT_PATCH = HERE/'pthread-jit-entitled-callback-8796.patch'
 JIT_HEADER = 'bsd/sys/pthread_shims.h'
 JIT_SOURCE = 'bsd/pthread/pthread_shims.c'
 FLAGS_PATCH = HERE/'cflags-extra-8796.patch'
-LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH,FLAGS_PATCH)
+USB_PATCH = HERE/'nx729j-8796.121.2-usblog.patch'
+LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH,FLAGS_PATCH,USB_PATCH)
 SPARSE = 'xnu-10063.141.1-sparse-index.patch'
 RECORD_RULE = 'makedefs/MakeInc.rule'
 KPC_FILES = ('osfmk/kperf/kperf_kpc.h','osfmk/kperf/kperf_kpc.c','osfmk/kperf/action.c',
@@ -47,6 +48,8 @@ def stage_probe(root,probe):
     patchdir=target/'patches/xnu'
     patchdir.mkdir(parents=True)
     shutil.copyfile(HERE/'series',patchdir/'series')
+    (root/'scripts').mkdir(exist_ok=True)
+    shutil.copyfile(HERE/'build-nx-usblog.py',root/'scripts/build-nx-usblog.py')
     for patch in LOCAL_PATCHES:
         shutil.copyfile(patch,patchdir/patch.name)
     for key in SAMPLE:
@@ -384,6 +387,7 @@ def check_patches(u,x):
                 for line in series if Path(line).stem in SAMPLE}
     need(list(upstream)==SAMPLE,'Unexpected patch order')
     files = {'osfmk/kern/task.c','osfmk/kern/task.h',RECORD_RULE,JIT_HEADER,JIT_SOURCE,*KPC_FILES,*RPC_HEADERS,RPC_SERVER,'bsd/sys/uio_internal.h','makedefs/MakeInc.def','config/MASTER.arm64.bcm2837','pexpert/pexpert/arm64/BCM2837.h'}
+    files.update(re.findall(r'^(?:--- a/|\+\+\+ b/)([^\s]+)',USB_PATCH.read_text(),re.M))
     kit=u/'kits/XnuPrelink'
     sparse=kit/'patches'/SPARSE
     for patch in [*upstream.values(),sparse]:
@@ -516,6 +520,8 @@ def check_patches(u,x):
             command=next(line for line in rules.splitlines() if line.startswith(rule))
             need(command.index('${CFLAGS}')<command.index('${$@_CFLAGS_ADD}'),'object flags must come last')
         group.append(FLAGS_PATCH.stem)
+        need(apply(USB_PATCH,True) and apply(USB_PATCH,False),'USB console hooks for 8796.121.2')
+        group.append(USB_PATCH.stem)
         # Use Git LF bytes on Windows just like the clean macOS kit checkout.
         sparse=root/SPARSE
         sparse.write_bytes(git(kit,'show','HEAD:patches/'+SPARSE))
