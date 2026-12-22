@@ -133,10 +133,11 @@ def check_output(u):
     need(git(work/'tree/.cache/xnu-work','rev-parse','HEAD').decode().strip()==CONFIG['os']['xnu_revision'],'source drift')
     need(compile_define(pe_record.with_name('pe_kprintf.o.json'),'XNU_QCOM_USB_DEBUG')=='enabled',
          'USB log hook not compiled')
-    for token in (b'NX729J USB 45E START', b'NX729J PANIC: ',b'QCOM PANIC END',b'qcom-usb-debug',
+    for token in (b'NX729J USB 45F START', b'NX729J 45F INIT ENTER', b'NX729J 45F INIT INACTIVE',
+                  b'NX729J 45F USB stage=', b'45F wait=', b'NX729J PANIC: ',b'QCOM PANIC END',b'qcom-usb-debug',
                   b'_qcom_usb_debug_init\0',b'_qcom_usb_debug_panic_drain\0'):
         need(token in raw, 'missing USB log link evidence: '+repr(token))
-    print('::notice::NX729J 45E USB logging linked, hardware unverified')
+    print('::notice::NX729J 45F USB logging linked, hardware unverified')
     print('Native XNU only:',len(raw),'bytes; SHA-256:',digest)
 
 

@@ -22,6 +22,26 @@ def stage(repo, dest):
         if f=='kernel/QcomXnuUsbDebug.c':
             anchor='int qcom_usb_debug_control_start(void)\n{'
             content=change(content.decode(),anchor,anchor+'\n    if (!QUD_PSCI_SMC_RESET) return 0; /* NX729J: log only */').encode()
+        if f=='include/QcomXnuUsbDebug.h':
+            content=change(content.decode(),'control_rejected;',
+                'control_rejected;\n    uint32_t nx_stage, nx_seen, nx_wait;').encode()
+        if f=='kernel/QcomXnuUsbDebug.c':
+            # Snapshot only: the reset diagnostic remains disabled.
+            s=change(content.decode(),'static void diag_checkpoint(unsigned int checkpoint)\n{',
+                'static void diag_checkpoint(unsigned int checkpoint)\n{\n    native.status.nx_stage = checkpoint;')
+            a='    native.status.traces++;'
+            s=change(s,a,a+'''
+    /* History, not current line state. SET_CONFIGURATION is a request only. */
+    if (event == DWC3_TRACE_SETUP) {
+        native.status.nx_seen |= 1u;
+        if ((a >> 16) == 0x8006u) native.status.nx_seen |= 2u;
+        if (a == 0x00090001u) native.status.nx_seen |= 4u;
+    } else if (event == DWC3_TRACE_READY) {
+        if (a) native.status.nx_seen |= 8u;
+        if (a && b) native.status.nx_seen |= 16u;
+    }''')
+            a='    diag_checkpoint(QCOM_USB_DEBUG_DIAG_ENUM_DONE);'
+            content=change(s,a,'    native.status.nx_wait = dwc3_ready(native.core) ? 1u : 2u;\n'+a).encode()
         if f=='scripts/build.py':
             content=change(content.decode(),"defines = [","defines = ['-DQUD_SCREENSHOT_MAX_BYTES=1024u', ").encode()
         path=dest/f
@@ -29,7 +49,7 @@ def stage(repo, dest):
         path.write_bytes(content)
         hashes[f]=hashlib.sha256(content).hexdigest()
     digest=hashlib.sha256(json.dumps(hashes,sort_keys=True).encode()).hexdigest()
-    if digest != '96a57024d8e444203e787001c4390f807ab3337770384db7ec4c60fd8dba52f8':
+    if digest != '1963ba799360fa8c35f926ce27a6f485d92ad6ba1b77446110558c095fa89855':
         raise ValueError('unexpected staged USB files')
     print('TX-only overlay',REV,digest)
 

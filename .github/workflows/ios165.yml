@@ -1,7 +1,7 @@
-name: NX729J 20F66 USB log 45E
+name: NX729J 20F66 USB log 45F
 on:
   push:
-    branches: ['port/nx729j-20f66-usblog-45e']
+    branches: ['port/nx729j-20f66-usblog-45f']
 
 permissions:
   contents: read
