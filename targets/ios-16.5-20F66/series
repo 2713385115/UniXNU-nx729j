@@ -22,3 +22,4 @@ pthread-jit-entitled-callback-8796.patch
 cflags-extra-8796.patch
 nx729j-8796.121.2-usblog.patch
 component:XnuPrelink/patches/xnu-10063.141.1-sparse-index.patch
+nx729j-45h-order.patch

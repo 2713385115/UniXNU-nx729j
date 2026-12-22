@@ -1,0 +1,42 @@
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -735,7 +735,9 @@
+ 
+ #if CONFIG_MACF
+ 	kernel_bootstrap_log("mac_policy_initmach");
++	printf("NX729J 45H PROBE mac.begin\n");
+ 	mac_policy_initmach();
++	printf("NX729J 45H PROBE mac.end\n");
+ #if CONFIG_VNGUARD
+ 	kernel_bootstrap_log("vnguard_policy_init");
+ 	vnguard_policy_init();
+@@ -806,6 +808,7 @@
+ 	 *	Start the user bootstrap.
+ 	 */
+ #ifdef  MACH_BSD
++	printf("NX729J 45H PROBE bsd.begin\n");
+ 	bsd_init();
+ #endif
+ 
+--- a/libsa/bootstrap.cpp
++++ b/libsa/bootstrap.cpp
+@@ -548,6 +548,7 @@
+ 			    kOSKextLogStepLevel |
+ 			    kOSKextLogLoadFlag,
+ 			    "Loading security extension %s.", bundleID->getCStringNoCopy());
++			IOLog("NX729J 45H PROBE security.request %s\n", bundle_id);
+ 			OSKext::loadKextWithIdentifier(bundleID->getCStringNoCopy(),
+ 			    /* allowDefer */ false);
+ 		}
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -109,7 +109,9 @@
+ kern_return_t
+ IOKitBSDInit( void )
+ {
++	IOLog("NX729J 45H PROBE iobsd.begin\n");
+ 	IOService::publishResource("IOBSD");
++	IOLog("NX729J 45H PROBE iobsd.end\n");
+ 
+ #if IOPOLLED_COREFILE
+ 	corefile_open_call = thread_call_allocate_with_options(IOOpenPolledCoreFile, NULL, THREAD_CALL_PRIORITY_KERNEL, THREAD_CALL_OPTIONS_ONCE);

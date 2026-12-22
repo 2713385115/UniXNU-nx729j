@@ -137,7 +137,10 @@ def check_output(u):
                   b'NX729J 45G USB stage=', b'45G wait=', b'NX729J 45G KEXT ', b'NX729J PANIC: ',b'QCOM PANIC END',b'qcom-usb-debug',
                   b'_qcom_usb_debug_init\0',b'_qcom_usb_debug_panic_drain\0'):
         need(token in raw, 'missing USB log link evidence: '+repr(token))
-    print('::notice::NX729J 45G USB logging linked, hardware unverified')
+    for marker in (b'mac.begin', b'mac.end', b'security.request %s',
+                   b'bsd.begin', b'iobsd.begin', b'iobsd.end'):
+        need(b'NX729J 45H PROBE ' + marker in raw, 'missing 45H probe: ' + repr(marker))
+    print('::notice::NX729J 45H order probes and 45G USB diagnostics linked; hardware unverified')
     print('Native XNU only:',len(raw),'bytes; SHA-256:',digest)
 
 

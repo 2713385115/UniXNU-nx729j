@@ -132,7 +132,8 @@
     "pthread-jit-entitled-callback-8796",
     "cflags-extra-8796",
     "nx729j-8796.121.2-usblog",
-    "xnu-10063.141.1-sparse-index"
+    "xnu-10063.141.1-sparse-index",
+    "nx729j-45h-order"
   ],
   "zero_init_preserved": true,
   "cflags_extra_rule_checked": true,
@@ -191,7 +192,7 @@
     "dt_panic_region": true,
     "crypto_provider": "prelinked",
     "original_aes_binding": false,
-    "planned_patch_count": 23,
+    "planned_patch_count": 24,
     "full_patch_series": false
   },
   "fat_negative_tests": 9,

@@ -1,7 +1,7 @@
-name: NX729J 20F66 KEXT diagnostics 45G
+name: NX729J 20F66 startup order 45H
 on:
   push:
-    branches: ['port/nx729j-20f66-kextdiag-45g']
+    branches: ['port/nx729j-20f66-order-45h']
 
 permissions:
   contents: read
