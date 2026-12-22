@@ -8,11 +8,12 @@ permissions:
 
 jobs:
   native:
-    if: startsWith(github.event.head_commit.message, '[build-20f66] ') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: (startsWith(github.event.head_commit.message, '[build-20f66] ') || startsWith(github.event.head_commit.message, '[handoff-20f66] ')) && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     # Hosted ARM64 capacity unavailable in runs 7 and 8. Target remains arm64.
-    runs-on: macos-26-intel
+    runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 240
     env:
+      JOINT: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') }}
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_UPGRADE: '1'
       HOMEBREW_NO_INSTALL_CLEANUP: '1'
@@ -117,6 +118,85 @@ jobs:
       - name: Verify candidate and unchanged component code
         id: verify_prelink
         run: python3 device/targets/ios-16.5-20F66/cloud.py prelink --unixnu UniXNU --board probe
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: env.JOINT == 'true'
+        with:
+          repository: UniXNU/uefi-sheng
+          ref: f8cd5789f33614fabee0901fbb512b050efbaa58
+          path: uefi
+          persist-credentials: false
+      - name: Install matched CLANGPDB bottles for AARCH64 firmware
+        if: env.JOINT == 'true'
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          missing=()
+          test "$(uname -m)" = arm64
+          for formula in llvm@22 lld@22 dtc; do
+            if [[ -z "$(brew list --versions "$formula" 2>/dev/null)" ]]; then
+              missing+=("$formula")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            brew install "${missing[@]}"
+          fi
+          mkdir uefi-tools
+          for tool in clang llvm-lib llvm-rc llvm-objcopy llvm-nm; do
+            ln -s "$(brew --prefix llvm@22)/bin/$tool" "uefi-tools/$tool"
+          done
+          ln -s "$(brew --prefix lld@22)/bin/lld-link" uefi-tools/lld-link
+          echo "FW_CLANG_BIN=$PWD/uefi-tools/" >> "$GITHUB_ENV"
+          uefi-tools/clang --version
+          uefi-tools/lld-link --version
+          uefi-tools/clang --version | grep -F '22.1.8'
+          uefi-tools/lld-link --version | grep -F '22.1.8'
+      - name: Stage firmware preflight files for joint check
+        if: env.JOINT == 'true'
+        run: |
+          set -euo pipefail
+          mkdir probe/docs probe/scripts
+          cp device/docs/pins.json probe/docs/
+          cp device/scripts/check-nx729j-firmware.py probe/scripts/
+          python3 device/scripts/stage-uefi.py uefi
+      - name: Build UniXNU package for AARCH64 DEBUG
+        if: env.JOINT == 'true'
+        id: package
+        run: |
+          set -euo pipefail
+          export CLANG_BIN="$FW_CLANG_BIN"
+          python3 UniXNU/unixnu build package -D probe --os ios-16.5-20F66 --target DEBUG
+      - name: Build and check NX729J firmware on the same runner
+        if: env.JOINT == 'true'
+        id: joint_fd
+        run: |
+          set -euo pipefail
+          export CLANG_BIN="$FW_CLANG_BIN"
+          python3 UniXNU/unixnu build firmware -D probe --os ios-16.5-20F66 --uefi "$PWD/uefi" --target DEBUG
+          python3 device/targets/ios-16.5-20F66/check_fv.py uefi
+      - name: Test same-run inputs with DarwinBoot host parsers
+        if: env.JOINT == 'true'
+        id: handoff
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          python3 device/targets/ios-16.5-20F66/handoff.py UniXNU probe uefi | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Identify package or firmware failure
+        if: failure() && (steps.package.outcome == 'failure' || steps.joint_fd.outcome == 'failure')
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          logs = Path('UniXNU/out/nx729j/ios-16.5-20F66/nx729j/logs')
+          for name in ('firmware','firmware-preflight','package','basetools'):
+              path = logs/(name+'.log')
+              if path.is_file():
+                  print('::error::Last stage log: '+name)
+                  for line in path.read_text(errors='replace').splitlines():
+                      if re.search(r'(?i)error(?: [A-Z0-9]{4})?:|^FAIL:|No such file|No rule to make', line):
+                          print('::error::'+re.sub(r'[^a-zA-Z0-9 _+.,:=-]', ' ', line)[:200])
+                          break
+                  break
+          PY
       - name: Report compile status and distinct diagnostics
         if: always()
         timeout-minutes: 3

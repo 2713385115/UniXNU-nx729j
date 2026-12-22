@@ -305,3 +305,24 @@ UniXNU、UniXNUDxe、UniXNURamDiskDxe、DarwinBoot 四个 FFS 文件标识与类
 与第 22 轮是独立作业，不保留二进制，不代表已将内核、ADT 和固件组合或完成启动。
 下一步需对同一构建中的内核、ADT、固件和加载器交接条件进行联合检查；
 系统卷和独立存储尚未就绪。禁止将硬件 DTB 用作 ABL 启动 DTB。
+
+### 单工作区静态交接检查
+
+使用 `[handoff-20f66] ` 前缀在 ARM64 macOS 上顺序运行原生内核、预链接、package、DEBUG 固件。
+[迁移指南第 8 步](https://unixnu.com/zh/porting/migration) 中的 payload 和 bootimg 不在此检查范围。
+按上文运行至静态预链接后，准备固件预检文件及 CLANG_BIN，执行：
+
+~~~sh
+python3 UniXNU/unixnu build package -D probe --os ios-16.5-20F66 --target DEBUG
+python3 UniXNU/unixnu build firmware -D probe --os ios-16.5-20F66 --uefi "$PWD/uefi" --target DEBUG
+python3 device/targets/ios-16.5-20F66/check_fv.py uefi
+python3 device/targets/ios-16.5-20F66/handoff.py UniXNU probe uefi
+~~~
+
+handoff.py 核对包内 3 个 EFI 文件的 AARCH64 PE 类型、FD 外卷和独立 FVMAIN。
+按固定 BuildManifest 核对两个原版 trustcache，逐字节比对 UniXNU 打包结果。
+使用上游 DarwinBoot/Test 的主机测试方式，从本次固件所用源码取 ParseKernel、
+AdtNode、AdtWindowConsistent、ValidTrustCaches 和 PlaceImage，编译到临时主机库。
+将同轮 kernel.macho、NX729J 测试 ADT 和原始信任缓存送入解析器；另检查四种不完整输入会失败。
+ADT 使用合成标识，无根卷匹配；只在比较解码结果时排除两次独立生成的随机种子值。
+相对布局不代表 EFI 实际分配。未提供 Data ramdisk、系统卷或设备执行环境，不写设备。
