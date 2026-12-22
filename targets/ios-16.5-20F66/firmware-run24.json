@@ -1,0 +1,29 @@
+{
+  "device": "NX729J",
+  "os_profile": "ios-16.5-20F66",
+  "stage": "debug-firmware",
+  "conclusion": "success",
+  "run": "https://github.com/2713385115/UniXNU-nx729j/actions/runs/50930299480",
+  "job": "https://github.com/2713385115/UniXNU-nx729j/actions/runs/50930299480/job/157220679915",
+  "revision": "be3d253cc9ee62b3c207a44c9a9c52d8565ebdae",
+  "uefi_revision": "f8cd5789f33614fabee0901fbb512b050efbaa58",
+  "arch": "AARCH64",
+  "target": "DEBUG_CLANGPDB",
+  "runner": "macos-26",
+  "llvm": "22.1.8",
+  "lld": "22.1.8",
+  "fd_bytes": 3145728,
+  "fd_trailing_free_bytes": 1483312,
+  "fd_sha256": "0f76a32dfa7334bba80db8f1cef6bcc78949bcd2045e2d48c46b577c08e4a84d",
+  "separate_fvmain_bytes": 9289728,
+  "required_ffs_modules": [
+    "UniXNU",
+    "UniXNUDxe",
+    "UniXNURamDiskDxe",
+    "DarwinBoot"
+  ],
+  "embedded_fvmain_compared": false,
+  "boot_image_built": false,
+  "device_boot_tested": false,
+  "binary_uploaded": false
+}

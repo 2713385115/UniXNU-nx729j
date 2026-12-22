@@ -1,7 +1,7 @@
 ## 当前分支：iOS 16.5 20F66 / iPhone X（iPhone10,6 / D221AP）（只做输入与构建适配验证）
 
 见 [20F66 说明](targets/ios-16.5-20F66/README.md) 和 [验证报告](targets/ios-16.5-20F66/qualification.json)。
-20F66 通过临时配置解析和 22 项有序补丁检查。[第二十二轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50927054636/job/157209696945)使用主机侧 IIG、保留 24 字节 IORPC，已通过内核编译、静态预链接及候选校验（[报告](targets/ios-16.5-20F66/prelink-run22.json)）。[第十八轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50902806765/job/157127326580)通过原生内核构建及独立产物检查。[第二十轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50920490479/job/157187705588)通过 20F66 静态预链接和候选文件校验（[报告](targets/ios-16.5-20F66/prelink-run20.json)）。未验证运行时，不可用于刷写。云端试编译使用 [ios165.yml](.github/workflows/ios165.yml)。以下 21H461 内容和 package.yml 仅作旧基线，不用于 16.5。
+20F66 通过临时配置解析和 22 项有序补丁检查。[第二十二轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50927054636/job/157209696945)使用主机侧 IIG、保留 24 字节 IORPC，已通过内核编译、静态预链接及候选校验（[报告](targets/ios-16.5-20F66/prelink-run22.json)）。[第十八轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50902806765/job/157127326580)通过原生内核构建及独立产物检查。[第二十轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50920490479/job/157187705588)通过 20F66 静态预链接和候选文件校验（[报告](targets/ios-16.5-20F66/prelink-run20.json)）。[第 24 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50930299480/job/157220679915)单独构建并检查 3 MiB NX729J DEBUG 固件（[报告](targets/ios-16.5-20F66/firmware-run24.json)）。未组合启动镜像、未验证运行时，不可用于刷写。云端试编译使用 [ios165.yml](.github/workflows/ios165.yml)。以下 21H461 内容和 package.yml 仅作旧基线，不用于 16.5。
 
 ---
 

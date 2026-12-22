@@ -295,3 +295,13 @@ UniXNU、UniXNUDxe、UniXNURamDiskDxe、DarwinBoot 四个 FFS 文件标识与类
 本地主机从已核对摘要的 D221AP BuildManifest 检查 OS、Cryptex1,SystemOS
 及两组 trustcache 和 root_hash 的 6 个路径与摘要字段长度。只核对清单，不获取系统卷、
 不产生挂载参数；qualification.json 中 verified_volume_contents 与 storage_configured 仍为 false。
+
+### 第 24 轮：UEFI 独立构建通过
+
+[第 24 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50930299480/job/157220679915)
+使用 be3d253，ARM64 工具安装 30 秒，DEBUG 固件构建 3 分 19 秒。
+[固件摘要](firmware-run24.json)：FD 3,145,728 字节，外卷末尾空闲 1,483,312 字节。
+单独生成的 FVMAIN.Fv 共 9,289,728 字节，四个所需 FFS 文件标识及类型通过。
+与第 22 轮是独立作业，不保留二进制，不代表已将内核、ADT 和固件组合或完成启动。
+下一步需对同一构建中的内核、ADT、固件和加载器交接条件进行联合检查；
+系统卷和独立存储尚未就绪。禁止将硬件 DTB 用作 ABL 启动 DTB。
