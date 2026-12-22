@@ -401,3 +401,9 @@ SiliciumPkg.dsc.inc 在 DEBUG 下使用 BaseDebugLibSerialPort 和 FrameBufferSe
 未接入 AdvancedLogDxe 和 Advanced Logger 收集端。固定 Mu Plus 版本具有
 AdvancedLoggerAccessLib 和 QrEncoderLib；仅添加菜单不能建立日志协议。
 下一步独立验证 DXE 日志收集、插件加载与导出，再考虑内核交接测试。
+
+### 第 31 轮：独立空负载镜像主机检查通过
+
+[运行记录](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50944124910/job/157267254587)及[摘要](empty-run31.json)：3 MiB DEBUG FD、224 字节临时
+BootShim 和固定固件 DTB 组成 2490368 字节 v4 测试镜像，ramdisk 为零，签名为占位。
+未与第 28 轮 FAT 组合，不含内核；检查后删除临时镜像。此结果不能证明设备接受镜像。
