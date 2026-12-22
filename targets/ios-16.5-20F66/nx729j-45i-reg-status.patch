@@ -1,0 +1,18 @@
+--- a/libkern/crypto/register_crypto.c
++++ b/libkern/crypto/register_crypto.c
+@@ -37,12 +37,15 @@
+ int
+ register_crypto_functions(const crypto_functions_t funcs)
+ {
++	printf("NX729J 45I REG enter\n");
+ 	if (g_crypto_funcs) {
++		printf("NX729J 45I REG supplied=%d ready=%d rc=-1\n", funcs != NULL, crypto_init ? 1 : 0);
+ 		return -1;
+ 	}
+ 
+ 	g_crypto_funcs = funcs;
+ 	crypto_init = true;
+ 
++	printf("NX729J 45I REG supplied=%d ready=%d rc=0\n", funcs != NULL, crypto_init ? 1 : 0);
+ 	return 0;
+ }

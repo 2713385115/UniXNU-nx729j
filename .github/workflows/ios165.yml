@@ -1,7 +1,7 @@
-name: NX729J 20F66 startup order 45H
+name: NX729J 20F66 registration diagnostics 45I
 on:
   push:
-    branches: ['port/nx729j-20f66-order-45h']
+    branches: ['port/nx729j-20f66-reg-45i']
 
 permissions:
   contents: read

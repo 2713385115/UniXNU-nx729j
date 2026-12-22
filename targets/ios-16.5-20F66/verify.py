@@ -18,6 +18,7 @@ JIT_SOURCE = 'bsd/pthread/pthread_shims.c'
 FLAGS_PATCH = HERE/'cflags-extra-8796.patch'
 USB_PATCH = HERE/'nx729j-8796.121.2-usblog.patch'
 ORDER_PATCH = HERE/'nx729j-45h-order.patch'
+REG_PATCH = HERE/'nx729j-45i-reg-status.patch'
 LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH,FLAGS_PATCH,USB_PATCH)
 SPARSE = 'xnu-10063.141.1-sparse-index.patch'
 RECORD_RULE = 'makedefs/MakeInc.rule'
@@ -51,7 +52,7 @@ def stage_probe(root,probe):
     shutil.copyfile(HERE/'series',patchdir/'series')
     (root/'scripts').mkdir(exist_ok=True)
     shutil.copyfile(HERE/'build-nx-usblog.py',root/'scripts/build-nx-usblog.py')
-    for patch in (*LOCAL_PATCHES, ORDER_PATCH):
+    for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH):
         shutil.copyfile(patch,patchdir/patch.name)
     for key in SAMPLE:
         if key in REPLACED:
@@ -122,7 +123,7 @@ def resolve_board(u,soc):
             env=kernel.version_env({},ctx)
             kit=feeds.Module('kit','XnuPrelink',u/'kits/XnuPrelink')
             order=[p.stem for p in patches.plan(ctx,{('kit',kit.name):kit})]
-            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem,ORDER_PATCH.stem],'patches.plan order')
+            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem,ORDER_PATCH.stem,REG_PATCH.stem],'patches.plan order')
             sources,_=feeds.read_sources(ctx)
         need(ctx.board['board']['os_profile']==name and ctx.board['soc']['name']=='sm8550','profile selection')
         need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','OS identity')
@@ -390,6 +391,7 @@ def check_patches(u,x):
     files = {'osfmk/kern/task.c','osfmk/kern/task.h',RECORD_RULE,JIT_HEADER,JIT_SOURCE,*KPC_FILES,*RPC_HEADERS,RPC_SERVER,'bsd/sys/uio_internal.h','makedefs/MakeInc.def','config/MASTER.arm64.bcm2837','pexpert/pexpert/arm64/BCM2837.h'}
     files.update(re.findall(r'^(?:--- a/|\+\+\+ b/)([^\s]+)',USB_PATCH.read_text(),re.M))
     kit=u/'kits/XnuPrelink'
+    files.add('libkern/crypto/register_crypto.c')
     files.update(('osfmk/kern/startup.c','libsa/bootstrap.cpp','iokit/bsddev/IOKitBSDInit.cpp'))
     sparse=kit/'patches'/SPARSE
     for patch in [*upstream.values(),sparse]:
@@ -535,6 +537,15 @@ def check_patches(u,x):
         group.append(sparse.stem)
         need(apply(ORDER_PATCH,True) and apply(ORDER_PATCH,False),'45H startup order diagnostics')
         group.append(ORDER_PATCH.stem)
+        regfile = root/'libkern/crypto/register_crypto.c'
+        pristine_reg = regfile.read_bytes()
+        need(hashlib.sha256(REG_PATCH.read_bytes().replace(b'\r\n', b'\n')).hexdigest() == 'b6ea4c619bd362bd3a4d27e65570aa9605e7f8c65d3c14855a580e61d1517e4c', '45I patch digest')
+        need(apply(REG_PATCH,True) and apply(REG_PATCH,False), '45I registration status')
+        reg = regfile.read_bytes().replace(b'\r\n', b'\n').splitlines(True)
+        need(sum(b'NX729J 45I REG' in line for line in reg)==3 and
+             b''.join(line for line in reg if b'NX729J 45I REG' not in line)==pristine_reg,
+             '45I diagnostics changed registration logic')
+        group.append(REG_PATCH.stem)
         provider=(root/'osfmk/prng/prng_random.c').read_text()
         need(provider.count('STARTUP(EARLY_BOOT, STARTUP_RANK_FIRST, source_corecrypto14_bootstrap);')==1
              and 'source_corecrypto14_status = corecrypto_kext_start(&info, NULL);' in provider

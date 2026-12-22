@@ -140,7 +140,10 @@ def check_output(u):
     for marker in (b'mac.begin', b'mac.end', b'security.request %s',
                    b'bsd.begin', b'iobsd.begin', b'iobsd.end'):
         need(b'NX729J 45H PROBE ' + marker in raw, 'missing 45H probe: ' + repr(marker))
-    print('::notice::NX729J 45H order probes and 45G USB diagnostics linked; hardware unverified')
+    need(b'NX729J 45I REG enter\n' in raw, 'missing 45I registration entry')
+    for rc in (b'0', b'-1'):
+        need(b'NX729J 45I REG supplied=%d ready=%d rc='+rc+b'\n' in raw, 'missing 45I registration log')
+    print('::notice::NX729J 45I registration + 45H order + 45G USB markers; hardware unverified')
     print('Native XNU only:',len(raw),'bytes; SHA-256:',digest)
 
 

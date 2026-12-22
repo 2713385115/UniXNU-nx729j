@@ -23,3 +23,4 @@ cflags-extra-8796.patch
 nx729j-8796.121.2-usblog.patch
 component:XnuPrelink/patches/xnu-10063.141.1-sparse-index.patch
 nx729j-45h-order.patch
+nx729j-45i-reg-status.patch
