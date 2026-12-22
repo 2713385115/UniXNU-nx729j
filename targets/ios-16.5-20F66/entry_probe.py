@@ -38,7 +38,28 @@ def layout(script, image):
     return pc, first, mmu, caves, off, api['branch']
 
 
-def check(script, original, result):
+def check_timing(original, result, pc, mmu, off, branch, restored):
+    # The pinned script puts the third checkpoint at the first instruction
+    # after the SCTLR read-back check, with its timer literal at byte 64.
+    site, timer = mmu + 0x20, pc + 0x138
+    pos = off(timer)
+    need(not any(original[pos:pos+96]), 'post-MMU slot in use')
+    need(struct.unpack_from('<I', result, off(site))[0] == branch(site, timer),
+         'post-MMU checkpoint not selected')
+    code = struct.unpack_from('<16IQ', result, pos)
+    need(code[0] == 0xd2a00600 and code[1] == code[5] == 0xd53be021
+         and code[2] == 0x580001c2 and code[4] == 0xd5033fdf
+         and code[16] == 6 * 19200000, 'wrong post-MMU timer')
+    need(code[8:10] == (0x52800120, 0x72b08000) and code[13] == 0xd4000003
+         and code[14] == 0xd503205f and code[15] == 0x17ffffff,
+         'unexpected PSCI reset sequence')
+    restored[off(site):off(site)+4] = original[off(site):off(site)+4]
+    restored[pos:pos+72] = original[pos:pos+72]
+    return dict(mode='post-mmu-6s', reset=True, after_mmu_va=hex(site),
+                reset_delay_seconds=6, assumed_counter_hz=19200000)
+
+
+def check(script, original, result, *, mmu6=False):
     need(len(result) == len(original), 'probe size')
     pc, first, mmu, caves, off, branch = layout(script, original)
     restored = bytearray(result)
@@ -51,20 +72,24 @@ def check(script, original, result):
         for address, length in ((site, 4), (cave, size)):
             i = off(address)
             restored[i:i+length] = original[i:i+length]
+    info = (check_timing(original, result, pc, mmu, off, branch, restored) if mmu6 else
+            dict(mode='entry-colors-no-reset', reset=False))
     need(word(caves[1]+88) == 0xd5181000 and restored == original, 'unexpected kernel changes')
-    return dict(mode='entry-colors-no-reset', upstream_sha256=PIN, reset=False,
+    return dict(**info, upstream_sha256=PIN,
                 original_sha256=sha(original), diagnostic_sha256=sha(result),
                 entry_va=hex(pc), before_mmu_va=hex(mmu))
 
 
-def instrument(upstream, tmp, image):
+def instrument(upstream, tmp, image, *, mmu6=False):
     script = inspect_source(upstream)
     work = tmp/'diagnostic-copy.macho'
     with work.open('xb') as out:
         out.write(image)
-    subprocess.run([sys.executable, str(script), str(work), '--no-reset'], check=True)
+    opts = ['--reset-delay', '6'] if mmu6 else ['--no-reset']
+    subprocess.run([sys.executable, str(script), str(work), *opts], check=True)
     result = work.read_bytes()
-    evidence = check(script, image, result)
-    print("::notice::20F66 entry probe no-reset: original=" + evidence['original_sha256'] +
+    evidence = check(script, image, result, mmu6=mmu6)
+    label = "post-mmu-6s" if mmu6 else "no-reset"
+    print(f"::notice::20F66 entry probe {label}: original=" + evidence['original_sha256'] +
           " diagnostic=" + evidence['diagnostic_sha256'])
     return result, evidence

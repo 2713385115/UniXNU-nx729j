@@ -13,6 +13,8 @@ from fat_probe import ARGS, MIB
 
 PREFIX = '[handoff-20f66] stage3 '
 ENTRY_PREFIX = PREFIX + 'entry '
+MMU6_PREFIX = ENTRY_PREFIX + 'mmu6 '
+MMU6_IMAGE = 'NX729J-20F66-mmu6.img'
 ENTRY_IMAGE = 'NX729J-20F66-entry.img'
 SEALED = 'NX729J-20F66-stage3.sealed'
 IMAGE = 'NX729J-20F66-stage3.img'
@@ -56,8 +58,14 @@ action = "shutdown"
 ENTRY_CONFIG = CONFIG.replace(b'NX729J 20F66 - Stage 3', b'NX729J 20F66 - Entry probe')
 
 
-def expected_files(kernel, adt, trust, *, entry=False):
-    config = ENTRY_CONFIG if entry else CONFIG
+MMU6_CONFIG = (ENTRY_CONFIG.replace(b'Entry probe', b'MMU reset 6s')
+               .replace(b'Start test kernel without a system volume?',
+                        b'Run diagnostic? Expect a reset about 6s after MMU enable.'))
+
+
+def expected_files(kernel, adt, trust, *, entry=False, mmu6=False):
+    need(not mmu6 or entry, 'MMU diagnostic requires entry markers')
+    config = MMU6_CONFIG if mmu6 else (ENTRY_CONFIG if entry else CONFIG)
     cfg = tomllib.loads(config.decode('ascii'))
     tools, xnu, reset, off = cfg['entry']
     need(cfg['boot'] == {'timeout': -1, 'default': 'tools'} and not cfg['kits']['autoload'],
@@ -130,7 +138,8 @@ def export(ctx, fw, tmp, kernel, adt, trust, *, diagnostic=None):
          'first run only')
     revision = git(DEVICE,'rev-parse','HEAD').decode().strip()
     subject = git(DEVICE,'log','-1','--format=%s').decode().strip()
-    prefix = ENTRY_PREFIX if diagnostic is not None else PREFIX
+    mmu6 = diagnostic is not None and diagnostic['mode'] == 'post-mmu-6s'
+    prefix = MMU6_PREFIX if mmu6 else (ENTRY_PREFIX if diagnostic is not None else PREFIX)
     need(revision == os.environ['GITHUB_SHA'] and subject.startswith(prefix)
          and len(subject) == len(prefix)+64, 'not requested')
     need(git(fw,'rev-parse','HEAD').decode().strip() == PINS['uefi'], 'firmware version')
@@ -139,7 +148,7 @@ def export(ctx, fw, tmp, kernel, adt, trust, *, diagnostic=None):
     need(b'0x315441464E584E55' in (fw/SHIM).read_bytes(), 'need full payload shim')
     need(ctx.board['bootimg']['image'] == dict(header_version=4, embed_ramdisk_in_kernel=True,
          ramdisk_compression='uefi-chunks'), 'unexpected boot transport')
-    files = expected_files(kernel, adt, trust, entry=diagnostic is not None)
+    files = expected_files(kernel, adt, trust, entry=diagnostic is not None, mmu6=mmu6)
     stage = tmp/'stage3'
     for name, data in files.items():
         f = stage/'EFI/UniXNU'/name
@@ -157,7 +166,8 @@ def export(ctx, fw, tmp, kernel, adt, trust, *, diagnostic=None):
                   root_volume=False, data_volume=False, signature_placeholder=True,
                   menu_default='tools', file_sha256={k:sha(v) for k,v in files.items()})
     if diagnostic is not None:
-        need(diagnostic['diagnostic_sha256'] == sha(kernel) and diagnostic['reset'] is False,
+        need(diagnostic['diagnostic_sha256'] == sha(kernel) and diagnostic['reset'] is mmu6
+             and (not mmu6 or diagnostic['reset_delay_seconds'] == 6),
              'probe metadata')
         record.update(entry_probe=diagnostic)
     image = out.read_bytes()

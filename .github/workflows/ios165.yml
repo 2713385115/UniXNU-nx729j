@@ -15,6 +15,7 @@ jobs:
     env:
       STAGE3: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 ') }}
       ENTRY_PROBE: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 entry ') }}
+      MMU6_PROBE: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 entry mmu6 ') }}
       JOINT: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') }}
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_UPGRADE: '1'
@@ -196,6 +197,9 @@ jobs:
               export PATH="$PWD/uefi-tools:$(brew --prefix lld@22)/bin:$PATH"
               ld.lld --version | grep -F '22.1.8'
               args+=(--entry)
+              if [[ "$MMU6_PROBE" == true ]]; then
+                args+=(--mmu6)
+              fi
             fi
           fi
           python3 device/targets/ios-16.5-20F66/handoff.py UniXNU probe uefi "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

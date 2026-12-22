@@ -1,8 +1,11 @@
-## 当前分支：iOS 16.5 20F66 / iPhone X（iPhone10,6 / D221AP）（阶段 4：已退出 UEFI 启动服务）
+## 当前分支：iOS 16.5 20F66 / iPhone X（iPhone10,6 / D221AP）（阶段 5：XNU 入口已执行）
+
+[第 38 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50962579603) 在实机显示绿、蓝、品红三个小方块。
+已确认 XNU 入口和开启 MMU 前的检查点。开启 MMU 后的执行情况待单独的 6 秒复位试验验证，未挂载系统卷。
 
 [第 37 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50956903346/job/157309722316) 已生成带预链接 XNU、ADT 和原版信任缓存的组合测试镜像。
 设备持有人确认菜单标题、配置路径和 XNU 入口，选择后看到 DarwinBoot 交接页及右下角绿块。
-[实测范围和下一检查点](targets/ios-16.5-20F66/README.md#run-37)：已到 DarwinEnter，未确认 XNU 入口或用户态；镜像不含系统卷或 Data。
+[实测范围和下一检查点](targets/ios-16.5-20F66/README.md#run-37)：第 37 轮只确认到 DarwinEnter；镜像不含系统卷或 Data。
 
 [第 31 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50944124910/job/157267254587)通过独立空负载 v4 镜像的主机打包与回读（[摘要](targets/ios-16.5-20F66/empty-run31.json)）。仅 DEBUG 固件，不含 XNU，未保留镜像，未实机启动。
 
