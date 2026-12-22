@@ -1,7 +1,10 @@
 ## 当前分支：iOS 16.5 20F66 / iPhone X（iPhone10,6 / D221AP）（阶段 5：XNU 入口已执行）
 
+[第 40 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50975326097) 在品红标记后约 9 秒或稍久自动重启回菜单，支持 _arm_vm_init 已返回。
+下一项：单独测试 _arm_init 第二次调用 _PE_init_platform 后的复位，不将复位当成内核日志输出或 ADT 匹配。
+
 [第 39 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50970446692) 使用 MMU 开启后的 6 秒复位探针，设备持有人确认自主重启，未记录精确时间。
-下一项：只在 _arm_vm_init 返回后等待 9 秒复位，验证早期虚拟内存初始化是否返回。未验证用户态。
+未验证用户态。
 
 [第 38 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50962579603) 在实机显示绿、蓝、品红三个小方块。
 已确认 XNU 入口和开启 MMU 前的检查点。该轮未设置定时复位，未挂载系统卷。

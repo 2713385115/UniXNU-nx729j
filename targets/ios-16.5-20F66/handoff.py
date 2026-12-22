@@ -182,7 +182,8 @@ def check_package(work):
              struct.unpack_from('<H',b,off+24+68)[0]==subsystem, 'package PE: '+name)
 
 
-def main(u, board, fw, *, fat=False, stage3=False, entry=False, mmu6=False, vm9=False):
+def main(u, board, fw, *, fat=False, stage3=False, entry=False, mmu6=False, vm9=False, pe12=False):
+    need(not pe12 or (entry and not mmu6 and not vm9), 'pe12 requires a single entry probe')
     need(not vm9 or (entry and not mmu6), 'vm9 requires entry without mmu6')
     need(not mmu6 or entry, 'mmu6 requires --entry')
     need(not entry or (stage3 and fat), 'entry requires sealed FAT transport')
@@ -212,7 +213,7 @@ def main(u, board, fw, *, fat=False, stage3=False, entry=False, mmu6=False, vm9=
         diagnostic = None
         if entry:
             from entry_probe import instrument
-            image, diagnostic = instrument(u,tmp,image,mmu6=mmu6,vm9=vm9)
+            image, diagnostic = instrument(u,tmp,image,mmu6=mmu6,vm9=vm9,pe12=pe12)
         probe(db/'DarwinBootPkg/Driver',tmp,image,tree,plain,cache)
         if stage3:
             need(fat, 'stage3 requires prior FAT verification')
@@ -230,8 +231,9 @@ if __name__ == '__main__':
         parser.add_argument('--entry',action='store_true')
         parser.add_argument('--mmu6',action='store_true')
         parser.add_argument('--vm9',action='store_true')
+        parser.add_argument('--pe12',action='store_true')
         options = parser.parse_args()
-        main(*(s.resolve() for s in options.paths), fat=options.fat, stage3=options.stage3, entry=options.entry, mmu6=options.mmu6, vm9=options.vm9)
+        main(*(s.resolve() for s in options.paths), fat=options.fat, stage3=options.stage3, entry=options.entry, mmu6=options.mmu6, vm9=options.vm9, pe12=options.pe12)
     except Exception as exc:
         label = type(exc).__name__
         if type(exc) is ValueError and str(exc).isascii() and len(str(exc)) <= 70:
