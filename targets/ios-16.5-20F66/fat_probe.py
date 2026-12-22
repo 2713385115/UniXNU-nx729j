@@ -1,0 +1,71 @@
+"""Read back a trial FAT payload. No boot image, storage target or device commands."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tomllib
+
+from verify import need, read_apple
+
+ARGS = ['-v', 'serial=3', 'cpus=1']
+MIB = 64
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def validate(files, record, kernel, tree, trust):
+    need(set(files) == {'unixnu.toml', 'Payloads/kernel.macho', 'Payloads/kernel.macho.adt',
+                        'Payloads/kernel.macho.trustcache'}, 'unexpected FAT contents')
+    cfg = tomllib.loads(files['unixnu.toml'].decode())
+    entries = cfg['entry']
+    need(cfg['boot']['default'] == 'xnu' and [e['id'] for e in entries] == ['xnu','reset','shutdown'],
+         'FAT boot entries')
+    need(entries[0]['path'] == 'Payloads/kernel.macho' and entries[0]['type'] == 'xnu' and
+         entries[0]['args'] == record['kernel_args'] == ' '.join(ARGS) and
+         'initrd' not in entries[0], 'FAT boot parameters')
+    need(files['Payloads/kernel.macho'] == kernel and
+         record['payload_kernel_sha256'] == record['kernel_sha256'] == sha(kernel), 'FAT kernel')
+    need(files['Payloads/kernel.macho.trustcache'] == trust and
+         record['trust_cache_sha256'] == sha(trust), 'FAT trust bundle')
+    need(record['data_ramdisk_sha256'] is None and record['gpu_addon_sha256'] is None and
+         not any(record[k] for k in ['skip_setup', 'panic_screen', 'hardware_tested']), 'FAT extras')
+    adt = files['Payloads/kernel.macho.adt']
+    need(sha(adt) == record['adt_sha256'], 'FAT ADT digest')
+    expected, actual = read_apple(tree), read_apple(adt)
+    for decoded in (expected, actual):
+        need(len(decoded['/device-tree/chosen'].pop('random-seed')) == 256, 'FAT seed')
+    need(actual == expected, 'FAT ADT mismatch')
+    return adt
+
+
+def build(ctx, tmp, kernel, tree, trust):
+    from unixnu import payload
+    # Only the in-memory, isolated 20F66 context. Keep all upstream checks.
+    need(ctx.board['board']['os_profile'] == 'ios-16.5-20F66' and
+         ctx.board['payload'] == {'adt': {'chip_id': '207'}}, 'unexpected payload defaults')
+    ctx.board['payload'].update(size_mib=MIB, volume='NX729JTEST', loader='firmware',
+                                title='NX729J 20F66 host test', kernel_args=ARGS,
+                                trust_cache_sha256=[sha(trust)])
+    ctx.args.unique_chip_id = '1'
+    ctx.args.trust_cache = str(tmp/'original.trustcache')
+    need(Path(ctx.args.trust_cache).read_bytes() == trust, 'trust input')
+    payload.begin_build(ctx)
+    fat = payload.build(ctx)
+    payload.finish_build(ctx)
+    payload.require_complete(ctx)
+    record = json.loads(payload.paths(ctx)[2].read_bytes())
+    need(record['payload_bytes'] == fat.stat().st_size == MIB << 20 and
+         sha(fat.read_bytes()) == record['payload_sha256'], 'FAT image digest')
+    out = tmp/'readback'
+    out.mkdir()
+    subprocess.run(['mcopy','-i',fat,'-s','::/EFI',out], check=True,
+                   env=dict(os.environ, MTOOLS_SKIP_CHECK='1', TZ='UTC'))
+    base = out/'EFI/UniXNU'
+    files = {p.relative_to(base).as_posix(): p.read_bytes() for p in base.rglob('*') if p.is_file()}
+    adt = validate(files, record, kernel, tree, trust)
+    print(f"::notice::20F66 FAT readback: {fat.stat().st_size} bytes sha256={record['payload_sha256']}; "
+          f"ADT={len(adt)}; unchanged kernel and trust; no Data, boot image or device")
+    return adt

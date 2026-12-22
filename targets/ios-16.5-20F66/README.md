@@ -352,3 +352,22 @@ MemoryMapLib 低位 DDR 中明确的 AddMem / SYS_MEM / Conv。两段被 ramoops
 这不是 EFI 分配失败的实测：RamManagerDxe 可根据运行时 RAM 分区和内存图增加可用范围。
 需在负载占用后检查 GetMemoryMap、实际内核基址及 AllocatePages 返回值；不改保留区，
 不将高位 DDR 当作连续扩展。静态交接的相对布局检查不代替此项。
+
+### 第 26 轮通过；下一项为 FAT 负载回读
+
+[第 26 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50933890443/job/157232860297) 的[同轮摘要](handoff-run26.json)：
+内核 15 段，交接布局使用 72400896 字节，四种错误输入均被拒绝。
+同一 runner 构建 package 和 DEBUG 固件，仍未在真实 EFI 中分配内存或运行内核。
+
+按[迁移指南第 8 步](https://unixnu.com/zh/porting/migration)，后续
+[handoff-20f66] 作业把主机检查推进至 payload。安装 mtools，以上文同一构建目录执行：
+
+~~~sh
+python3 device/targets/ios-16.5-20F66/handoff.py UniXNU probe uefi --fat
+~~~
+
+调用固定版 unixnu.payload，在临时 20F66 配置中指定 64 MiB FAT、单核参数和合成平台标识；
+不用 17 的卷标识。只在构建机上用 mcopy 读回菜单、内核、ADT 和原版 trustcache，
+检查文件集合、内容和摘要，比较新生成 ADT 时只排除 256 字节随机种子的值。
+将回读 ADT 交给 DarwinBoot 主机解析器。未配置根卷或 Data，不生成 boot.img，不上传二进制。
+64 MiB 是本次 FAT 测试容量，不代表系统卷或已验证的启动分区占用。
