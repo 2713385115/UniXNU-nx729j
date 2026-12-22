@@ -440,3 +440,18 @@ manifest.json 和 SHA256SUMS，随后再次从磁盘读取。中断或验证失�
 作为 Actions 产物保留 1 天。私钥只在接收端；不上传明文镜像、设备备份、日志或 iOS 数据。
 接收端另核对 Actions 作业注解的镜像摘要、提交号、运行 ID 和本地回读结果。
 解密不代表固件签名或实机启动成功。离线合成测试：test_local_retention.py uefi --sealed。
+
+### 第 33 轮：从实际空负载镜像检查嵌入的固件主卷
+
+对[第 33 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/50947029471)
+解密后的本地目录运行（INPUT 是含 manifest.json、SHA256SUMS 和测试镜像的目录）：
+
+~~~sh
+python3 device/targets/ios-16.5-20F66/check_embedded.py "$INPUT" --sha256 dbccbb7c444bb4ef159dbe5c8f345c6f9615f55df1079c18d900076b21be22ae
+~~~
+
+[脱敏检查结果](embedded-run33.json)：在内存内解开 v4 的 gzip 和固件的 LZMA GUID 段，
+嵌入的 9289728 字节 FVMAIN 与同轮单独构建的摘要一致。检查 108 条 FFS 记录及
+13 个关键模块的 GUID、类型、名称、AArch64 PE32+ 架构和子系统。不是加载或执行测试。
+没有 AdvancedLogDxe。SimpleFbDxe 的存在不代表画面有效；UFSDxe 属于固件，
+并非 XNU 存储驱动。签名为占位。没有验证设备引导、用户态或分区恢复。

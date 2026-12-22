@@ -1,0 +1,31 @@
+{
+  "embedded_fvmain_bytes": 9289728,
+  "embedded_fvmain_sha256": "888ab9cfe81599e7a25b68770a43545fc6c1896c27041f258bc062b2310bfa29",
+  "matches_same_build_fvmain": true,
+  "outer_free_bytes": 1483264,
+  "ffs_entries": 108,
+  "verified_arm64_pe": [
+    "UniXNU",
+    "UniXNUDxe",
+    "UniXNURamDiskDxe",
+    "DarwinBoot",
+    "DiskIoDxe",
+    "PartitionDxe",
+    "Fat",
+    "UFSDxe",
+    "BdsDxe",
+    "GraphicsConsoleDxe",
+    "SimpleFbDxe",
+    "ButtonsDxe",
+    "RamManagerDxe"
+  ],
+  "advanced_log_plugin_present": false,
+  "device": "NX729J",
+  "run_id": "50947029471",
+  "revision": "f58f1cc9839644d7165eb89274ae914aaf5802fa",
+  "image_sha256": "dbccbb7c444bb4ef159dbe5c8f345c6f9615f55df1079c18d900076b21be22ae",
+  "signature_placeholder": true,
+  "xnu_included": false,
+  "hardware_tested": false,
+  "storage_validated": false
+}
