@@ -12,6 +12,8 @@ from empty_boot import DEVICE, DTB, SHIM, PAGE, LIMIT, PINS, Q, git, need, sha, 
 from fat_probe import ARGS, MIB
 
 PREFIX = '[handoff-20f66] stage3 '
+ENTRY_PREFIX = PREFIX + 'entry '
+ENTRY_IMAGE = 'NX729J-20F66-entry.img'
 SEALED = 'NX729J-20F66-stage3.sealed'
 IMAGE = 'NX729J-20F66-stage3.img'
 KERNEL = 'Payloads/kernel.macho'
@@ -51,8 +53,12 @@ action = "shutdown"
 '''
 
 
-def expected_files(kernel, adt, trust):
-    cfg = tomllib.loads(CONFIG.decode('ascii'))
+ENTRY_CONFIG = CONFIG.replace(b'NX729J 20F66 - Stage 3', b'NX729J 20F66 - Entry probe')
+
+
+def expected_files(kernel, adt, trust, *, entry=False):
+    config = ENTRY_CONFIG if entry else CONFIG
+    cfg = tomllib.loads(config.decode('ascii'))
     tools, xnu, reset, off = cfg['entry']
     need(cfg['boot'] == {'timeout': -1, 'default': 'tools'} and not cfg['kits']['autoload'],
          'stage3 default')
@@ -60,7 +66,7 @@ def expected_files(kernel, adt, trust):
         need(entry['type'] == 'action' and entry['id'] == entry['action'] == action, 'action')
     need(xnu['type'] == xnu['id'] == 'xnu' and xnu['args'] == ' '.join(ARGS)
          and xnu['path'] == KERNEL and xnu['confirm'] and 'initrd' not in xnu, 'xnu menu')
-    return {'unixnu.toml': CONFIG, KERNEL: kernel, KERNEL+'.adt': adt, KERNEL+'.trustcache': trust}
+    return {'unixnu.toml': config, KERNEL: kernel, KERNEL+'.adt': adt, KERNEL+'.trustcache': trust}
 
 
 def check_chunks(packed):
@@ -118,20 +124,22 @@ def readback(decoded, tmp, expected):
     need(actual == {'EFI/UniXNU/'+k:v for k,v in expected.items()}, 'final FAT contents')
 
 
-def export(ctx, fw, tmp, kernel, adt, trust):
+def export(ctx, fw, tmp, kernel, adt, trust, *, diagnostic=None):
     from unixnu import bootimg, payload, ramdisk
     need(os.getenv('GITHUB_ACTIONS') == 'true' and os.environ['GITHUB_RUN_ATTEMPT'] == '1',
          'first run only')
     revision = git(DEVICE,'rev-parse','HEAD').decode().strip()
     subject = git(DEVICE,'log','-1','--format=%s').decode().strip()
-    need(revision == os.environ['GITHUB_SHA'] and subject.startswith(PREFIX), 'not requested')
+    prefix = ENTRY_PREFIX if diagnostic is not None else PREFIX
+    need(revision == os.environ['GITHUB_SHA'] and subject.startswith(prefix)
+         and len(subject) == len(prefix)+64, 'not requested')
     need(git(fw,'rev-parse','HEAD').decode().strip() == PINS['uefi'], 'firmware version')
     for name in [SHIM, DTB, 'Resources/Configs/nx729j.toml', 'Resources/Scripts/mkbootimg.py']:
         need((fw/name).read_bytes() == git(fw,'show','HEAD:'+name), 'original '+name)
     need(b'0x315441464E584E55' in (fw/SHIM).read_bytes(), 'need full payload shim')
     need(ctx.board['bootimg']['image'] == dict(header_version=4, embed_ramdisk_in_kernel=True,
          ramdisk_compression='uefi-chunks'), 'unexpected boot transport')
-    files = expected_files(kernel, adt, trust)
+    files = expected_files(kernel, adt, trust, entry=diagnostic is not None)
     stage = tmp/'stage3'
     for name, data in files.items():
         f = stage/'EFI/UniXNU'/name
@@ -148,6 +156,10 @@ def export(ctx, fw, tmp, kernel, adt, trust):
                   separate_fvmain_sha256=sha((fv/'FVMAIN.Fv').read_bytes()),
                   root_volume=False, data_volume=False, signature_placeholder=True,
                   menu_default='tools', file_sha256={k:sha(v) for k,v in files.items()})
+    if diagnostic is not None:
+        need(diagnostic['diagnostic_sha256'] == sha(kernel) and diagnostic['reset'] is False,
+             'probe metadata')
+        record.update(entry_probe=diagnostic)
     image = out.read_bytes()
     packed = unpack(image, record)
     encoded, decoded = tmp/'encoded.bin', tmp/'decoded.fat'
@@ -158,7 +170,7 @@ def export(ctx, fw, tmp, kernel, adt, trust):
     readback(decoded,tmp,files)
     record.update(fat_sha256=sha(decoded.read_bytes()), packed_sha256=sha(packed),
                   packed_bytes=len(packed), fat_checked=True)
-    ciphertext = seal(image, json.dumps(record).encode(), subject[len(PREFIX):], revision,
+    ciphertext = seal(image, json.dumps(record).encode(), subject[len(prefix):], revision,
                       os.environ['GITHUB_RUN_ID'])
     with Path(SEALED).open('xb') as f:
         f.write(ciphertext)

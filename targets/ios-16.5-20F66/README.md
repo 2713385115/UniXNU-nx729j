@@ -499,6 +499,22 @@ UniXNU 相关组件单独启用 DEBUG_INFO，保留平台串口后端。无固�
   <code>config: \EFI\UniXNU\unixnu.toml</code> 和 <code>XNU - iOS 16.5 (20F66)</code> 均可见，菜单未显示错误。
 - **范围**：这证明固件读取了负载配置。文件摘要来自主机检查，非加载器实机测量。
   未取得本轮完整固件日志，不据此判定驱动、内核或用户态正常。
-- **下一步**：按[日志抓取](https://unixnu.com/zh/porting/log-capture#qr-logs)保存固件日志，
-  再按[阶段 4](https://unixnu.com/zh/porting/bring-up)观察 DarwinBoot。
-  若拒绝并返回菜单，先保存错误，勿先复位。没有系统卷或 Data，不以进入桌面为测试目标。
+- **阶段 4 实机**：进入 DarwinBoot 交接页，EL1、256 MiB 窗口、1116×2480、4464 字节行跨度、32 bpp。
+  照片未覆盖右下角，持有人另行确认绿色小方块出现且交接页保留。
+  固定版本 [DarwinBoot](https://github.com/UniXNU/DarwinBoot/blob/28bf7aead2e1aa5db8433c58db5d3c9bad8bc71d/DarwinBootPkg/Driver/Entry.S)
+  在退出启动服务后、缓存维护与跳转前绘制该方块。屏幕入口偏移 0x3600488、首字 0x140006f5 与本地解出内核一致。
+  固件末行不是 XNU panic。无证据说明 XNU 已执行或正在等根卷。
+
+### 阶段 5 入口探针（待实机验证）
+
+仅显式提交标记 **[handoff-20f66] stage3 entry 接收公钥** 启用。stage3 表示沿用上轮传输封装，
+不是阶段 5 成功标记。菜单标题为 NX729J 20F66 - Entry probe，仍默认 Tools，需手工确认启动。
+
+常规预链接和 FAT 检查通过后，在临时内核副本运行固定的 UniXNU
+[入口探针](https://github.com/UniXNU/UniXNU/blob/733ec93c4b6e41e9b08eef71c7062a9f4758418f/scripts/patch-xnu-entry-probe.py)
+并指定 --no-reset。只观察入口和开启 MMU 前两个位置，不替换 panic 处理器，不设置定时复位。
+核对原始分支、唯一 MMU 序列、跳转目标、内存屏障和改动范围；用新副本执行 DarwinBoot 主机解析及最终 FAT 回读。
+保留原版信任缓存，不改变 ADT 配置、启动参数、根卷或 Data 策略。交付规则仍为单个密文保留一天。
+
+看右下角从左到右：绿 = 固件交接，蓝 = XNU 已执行入口探针，品红 = 已到开启 MMU 前。
+缺色不能独自证明挂死位置；出现品红也不证明 MMU 已开启。若出现新日志，优先记录最后明确的内核检查点。
