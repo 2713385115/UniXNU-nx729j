@@ -326,3 +326,29 @@ AdtNode、AdtWindowConsistent、ValidTrustCaches 和 PlaceImage，编译到临�
 将同轮 kernel.macho、NX729J 测试 ADT 和原始信任缓存送入解析器；另检查四种不完整输入会失败。
 ADT 使用合成标识，无根卷匹配；只在比较解码结果时排除两次独立生成的随机种子值。
 相对布局不代表 EFI 实际分配。未提供 Data ramdisk、系统卷或设备执行环境，不写设备。
+
+### 20F66 卷索引与连续内存上限（主机）
+
+在各仓库的父目录运行（下例设备仓库为 device，使用固定版本源码及已检出的 DarwinBoot）：
+
+~~~sh
+T=device/targets/ios-16.5-20F66
+python3 "$T/test_inputs.py" UniXNU -v
+python3 "$T/volume_index.py" --unixnu UniXNU
+python3 "$T/window_bounds.py" --unixnu UniXNU --uefi uefi
+~~~
+
+[卷索引](volume-index.json)：默认通过上游 IPSW RangeFile 读取 Apple 归档，可用
+`--ipsw FILE` 指定本地完整归档。固定清单后，两个 229 字节 root_hash 均通过 SHA-384。
+主卷为 ZIP stored；按上游 `scripts/unixnu/udif.py` 检查尾部、表及数据范围，
+6 表、3633 个块连续覆盖 5628790272 字节。未读取所有数据块或验证整个 DMG 摘要。
+Cryptex1,SystemOS 采用 DEFLATE，未读取尾部，逻辑大小未知。不得按 ZIP 成员大小规划分区。
+
+[连续内存](window-bounds.json)：参考[平台适配](https://unixnu.com/zh/porting/platform)
+和[设备树](https://unixnu.com/zh/porting/device-tree)。只统计临时打补丁的 NX729J
+MemoryMapLib 低位 DDR 中明确的 AddMem / SYS_MEM / Conv。两段被 ramoops 分隔，
+最长 128712704 字节。按固定 DarwinBoot AllocateWindow 对齐，假设内核基址余数为零，
+最佳上限为 97255424 字节，低于默认 256 MiB。Kernel 描述符是 Reserv，不计为空闲。
+这不是 EFI 分配失败的实测：RamManagerDxe 可根据运行时 RAM 分区和内存图增加可用范围。
+需在负载占用后检查 GetMemoryMap、实际内核基址及 AllocatePages 返回值；不改保留区，
+不将高位 DDR 当作连续扩展。静态交接的相对布局检查不代替此项。

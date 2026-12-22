@@ -1,0 +1,25 @@
+{
+  "build": "20F66",
+  "identity": "iPhone10,6 / D221AP",
+  "volumes": {
+    "OS": {
+      "member": "096-04088-077.dmg",
+      "member_bytes": 4728546953,
+      "compressed_bytes": 4728546953,
+      "root_hash_sha384_matches": true,
+      "logical_bytes": 5628790272,
+      "tables": 6,
+      "chunks": 3633
+    },
+    "Cryptex1,SystemOS": {
+      "member": "096-04666-078.dmg",
+      "member_bytes": 2726297600,
+      "compressed_bytes": 1094826706,
+      "root_hash_sha384_matches": true,
+      "logical_bytes": null
+    }
+  },
+  "manifest_sha256": "7dd041dc7ac05f2e1f041013024f9062b8166d916c708ff8b46aca5e089e091f",
+  "verified_volume_contents": false,
+  "storage_configured": false
+}

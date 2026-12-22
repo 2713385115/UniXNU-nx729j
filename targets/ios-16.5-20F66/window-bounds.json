@@ -1,0 +1,15 @@
+{
+  "scope": "static low DDR only; not GetMemoryMap or AllocatePages",
+  "default_window_bytes": 268435456,
+  "block_alignment_bytes": 33554432,
+  "kernel_region_reserved": true,
+  "explicit_conventional_bytes": [
+    89128960,
+    128712704
+  ],
+  "largest_contiguous_bytes": 128712704,
+  "best_case_aligned_bytes": 97255424,
+  "static_only_fits": false,
+  "runtime_map_observed": false,
+  "runtime_allocation_verified": false
+}
