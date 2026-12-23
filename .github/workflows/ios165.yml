@@ -1,16 +1,16 @@
 name: NX729J 20F66 45Q ADT diagnostic
 on:
   push:
-    branches: ['port/nx729j-20f66-adt-45q-r1']
+    branches: ['port/nx729j-20f66-adt-45q-arm15']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 ae1ff8cdbaba8929365275591550fb9e4a03eb7a39fff20e0b01acbce8bdee3c') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
-    # Runs 54 and 55 got no ARM host. Cross-compile diagnostics; keep handoff on ARM.
-    runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-26' || 'macos-26-intel' }}
+    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 ae73129339bf405658296dda5f4e3ed9c6af3cb3c9ad7f0a04d70b79ea020017') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    # 45Q: runs 61/62 got no macOS 26 ARM host. Keep the handoff on ARM64.
+    runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-15' || 'macos-26-intel' }}
     timeout-minutes: 240
     env:
       STAGE3: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 ') }}
@@ -45,15 +45,14 @@ jobs:
       - name: Xcode 26 and build tools
         run: |
           set -euo pipefail
-          dev=/Applications/Xcode_26.6.app/Contents/Developer
-          if [[ ! -d "$dev" ]]; then
-            dev=$(python3 -c 'import pathlib,re; print(max(pathlib.Path("/Applications").glob("Xcode_26.*.app"),key=lambda p:tuple(map(int,re.findall("[0-9]+",p.name))))/"Contents/Developer")')
-          fi
-          export DEVELOPER_DIR="$dev"
-          echo "DEVELOPER_DIR=$dev" >> "$GITHUB_ENV"
-          uname -m
+          test "$(uname -m)" = arm64
+          sw_vers -productVersion
+          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          test -d "$DEVELOPER_DIR"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
+          xcodebuild -version | grep -Fx 'Xcode 26.3'
+          xcrun --sdk iphoneos --show-sdk-version | grep -Fx '26.2'
           xcrun --sdk iphoneos --find mig
       - name: Check and install missing build dependencies
         run: |
