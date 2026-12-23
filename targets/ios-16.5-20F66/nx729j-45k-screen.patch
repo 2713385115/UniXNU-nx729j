@@ -1,0 +1,149 @@
+--- a/osfmk/kern/debug.c
++++ b/osfmk/kern/debug.c
+@@ -1065,6 +1065,46 @@
+ #include <QcomXnuUsbDebug.h>
+ extern void nx729j_usb_panic(const char *, va_list *);
+ #endif
++/* NX729J 45K: one-CPU, best-effort, bounded diagnostics only. */
++static unsigned long long nx45k_history;
++static unsigned int nx45k_phase;
++static unsigned int nx45k_printed;
++extern void nx729j_45k_note(unsigned int event);
++void
++nx729j_45k_note(unsigned int event)
++{
++	if (event == 'S' || event == 'M' || event == 'm' || event == 'B') {
++		__atomic_store_n(&nx45k_phase, event, __ATOMIC_RELAXED);
++	}
++	unsigned long long old = __atomic_load_n(&nx45k_history, __ATOMIC_RELAXED);
++	__atomic_store_n(&nx45k_history, (old << 8) | (event & 255u), __ATOMIC_RELAXED);
++}
++
++static void
++nx45k_emit(void)
++{
++	if (__atomic_exchange_n(&nx45k_printed, 1u, __ATOMIC_RELAXED)) {
++		return;
++	}
++	const unsigned long long history = __atomic_load_n(&nx45k_history, __ATOMIC_RELAXED);
++	const unsigned int phase = __atomic_load_n(&nx45k_phase, __ATOMIC_RELAXED);
++	static const char label[] __attribute__((used)) = "\n    NX729J 45K PHASE=";
++	static const char tail[] = " LAST8=";
++	for (unsigned int i = 0; i < sizeof(label) - 1; ++i) {
++		consdebug_putc(label[i]);
++	}
++	consdebug_putc(phase ? (char)phase : '.');
++	for (unsigned int i = 0; i < sizeof(tail) - 1; ++i) {
++		consdebug_putc(tail[i]);
++	}
++	for (int shift = 56; shift >= 0; shift -= 8) {
++		const unsigned int c = (unsigned int)((history >> shift) & 255u);
++		consdebug_putc(c >= 33 && c <= 126 ? (char)c : '.');
++	}
++	consdebug_putc('\n');
++}
++/* end NX729J 45K */
++
+ 
+ #pragma clang diagnostic push
+ #pragma clang diagnostic ignored "-Wmissing-noreturn"
+@@ -1287,6 +1327,7 @@
+ #pragma clang diagnostic ignored "-Wformat-nonliteral"
+ 			_doprnt(debugger_panic_str, debugger_panic_args, consdebug_putc, 0);
+ #pragma clang diagnostic pop
++			nx45k_emit();
+ 		}
+ 		paniclog_append_noflush("\n");
+ 	}
+@@ -1443,6 +1484,7 @@
+ #pragma clang diagnostic ignored "-Wformat-nonliteral"
+ 			_doprnt(debugger_panic_str, debugger_panic_args, consdebug_putc, 0);
+ #pragma clang diagnostic pop
++			nx45k_emit();
+ 			panic_debugger_log("\n");
+ 		}
+ 
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -118,6 +118,7 @@
+ #include <machine/machine_routines.h>
+ #include <libkern/version.h>
+ #include <pexpert/device_tree.h>
++extern void nx729j_45k_note(unsigned int event);
+ #if XNU_QCOM_USB_DEBUG
+ #include <QcomXnuUsbDebug.h>
+ #endif
+@@ -710,6 +711,8 @@
+ 	 * This will start displaying progress to the user, start as early as possible
+ 	 */
+ 	initialize_screen(NULL, kPEAcquireScreen);
++	nx729j_45k_note('S');
++	printf("    NX729J 45K SCREEN ACTIVE\n");
+ #if XNU_QCOM_USB_DEBUG
+ 	/* Print only after video acquisition. No MMIO reads or polling loop here. */
+ 	{
+@@ -735,8 +738,10 @@
+ 
+ #if CONFIG_MACF
+ 	kernel_bootstrap_log("mac_policy_initmach");
++	nx729j_45k_note('M');
+ 	printf("NX729J 45H PROBE mac.begin\n");
+ 	mac_policy_initmach();
++	nx729j_45k_note('m');
+ 	printf("NX729J 45H PROBE mac.end\n");
+ #if CONFIG_VNGUARD
+ 	kernel_bootstrap_log("vnguard_policy_init");
+@@ -808,6 +813,7 @@
+ 	 *	Start the user bootstrap.
+ 	 */
+ #ifdef  MACH_BSD
++	nx729j_45k_note('B');
+ 	printf("NX729J 45H PROBE bsd.begin\n");
+ 	bsd_init();
+ #endif
+--- a/libkern/c++/OSKext.cpp
++++ b/libkern/c++/OSKext.cpp
+@@ -8194,12 +8194,43 @@
+ 
+ /*********************************************************************
+ *********************************************************************/
++extern "C" void nx729j_45k_note(unsigned int event);
++static void
++nx45k_record_kext(const char *name, const char *event, int status)
++{
++	if (!name || !event) {
++		return;
++	}
++	const bool enter = strcmp(event, "entry") == 0;
++	if (!enter && strcmp(event, "return") != 0) {
++		return;
++	}
++	unsigned int mark = enter ? '+' : '-';
++	if (strcmp(name, "com.apple.kec.corecrypto") == 0) {
++		mark = enter ? 'C' : 'c';
++	} else if (strcmp(name, "com.apple.iokit.IOCryptoAcceleratorFamily") == 0) {
++		mark = enter ? 'H' : 'h';
++	} else if (strcmp(name, "com.apple.kext.CoreTrust") == 0) {
++		mark = enter ? 'T' : 't';
++	} else if (strcmp(name, "com.apple.security.AppleImage4") == 0) {
++		mark = enter ? 'I' : 'i';
++	} else if (strcmp(name, "com.apple.driver.AppleMobileFileIntegrity") == 0) {
++		mark = enter ? 'A' : 'a';
++	}
++	nx729j_45k_note(mark);
++	if (!enter && status != 0) {
++		nx729j_45k_note('!');
++	}
++}
++/* end NX729J 45K */
++
+ extern "C" void nx729j_45j_snapshot(int phase);
+ 
+ /* NX729J 45G: observe registration timing only. No address or key data. */
+ static void
+ nx45g_trace_start(const char *name, const char *event, int status)
+ {
++	nx45k_record_kext(name, event, status);
+ 	if (!name || (strcmp(name, "com.apple.kec.corecrypto") != 0 &&
+ 	    strcmp(name, "com.apple.kext.CoreTrust") != 0 &&
+ 	    strcmp(name, "com.apple.iokit.IOCryptoAcceleratorFamily") != 0 &&

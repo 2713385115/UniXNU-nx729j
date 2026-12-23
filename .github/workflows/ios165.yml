@@ -1,7 +1,7 @@
-name: NX729J 20F66 registration lifetime 45J
+name: NX729J 20F66 screen checkpoints 45K
 on:
   push:
-    branches: ['port/nx729j-20f66-reg-45j']
+    branches: ['port/nx729j-20f66-screen-45k']
 
 permissions:
   contents: read
