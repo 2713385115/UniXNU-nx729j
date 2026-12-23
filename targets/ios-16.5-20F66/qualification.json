@@ -137,7 +137,8 @@
     "nx729j-45i-reg-status",
     "nx729j-45j-reg-lifetime",
     "nx729j-45k-screen",
-    "nx729j-45o-adt-observe"
+    "nx729j-45o-adt-observe",
+    "nx729j-45p-console-inset"
   ],
   "zero_init_preserved": true,
   "cflags_extra_rule_checked": true,
@@ -196,7 +197,7 @@
     "dt_panic_region": true,
     "crypto_provider": "prelinked",
     "original_aes_binding": false,
-    "planned_patch_count": 28,
+    "planned_patch_count": 29,
     "full_patch_series": false
   },
   "fat_negative_tests": 9,

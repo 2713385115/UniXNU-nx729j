@@ -22,6 +22,7 @@ REG_PATCH = HERE/'nx729j-45i-reg-status.patch'
 LIFETIME_PATCH = HERE/'nx729j-45j-reg-lifetime.patch'
 SCREEN_PATCH = HERE/'nx729j-45k-screen.patch'
 ADT_OBSERVER = HERE/'nx729j-45o-adt-observe.patch'
+INSET_PATCH = HERE/'nx729j-45p-console-inset.patch'
 LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH,FLAGS_PATCH,USB_PATCH)
 SPARSE = 'xnu-10063.141.1-sparse-index.patch'
 RECORD_RULE = 'makedefs/MakeInc.rule'
@@ -55,7 +56,7 @@ def stage_probe(root,probe):
     shutil.copyfile(HERE/'series',patchdir/'series')
     (root/'scripts').mkdir(exist_ok=True)
     shutil.copyfile(HERE/'build-nx-usblog.py',root/'scripts/build-nx-usblog.py')
-    for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH, LIFETIME_PATCH, SCREEN_PATCH, ADT_OBSERVER):
+    for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH, LIFETIME_PATCH, SCREEN_PATCH, ADT_OBSERVER, INSET_PATCH):
         shutil.copyfile(patch,patchdir/patch.name)
     for key in SAMPLE:
         if key in REPLACED:
@@ -126,7 +127,7 @@ def resolve_board(u,soc):
             env=kernel.version_env({},ctx)
             kit=feeds.Module('kit','XnuPrelink',u/'kits/XnuPrelink')
             order=[p.stem for p in patches.plan(ctx,{('kit',kit.name):kit})]
-            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem,ORDER_PATCH.stem,REG_PATCH.stem,LIFETIME_PATCH.stem,SCREEN_PATCH.stem,ADT_OBSERVER.stem],'patches.plan order')
+            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem,ORDER_PATCH.stem,REG_PATCH.stem,LIFETIME_PATCH.stem,SCREEN_PATCH.stem,ADT_OBSERVER.stem,INSET_PATCH.stem],'patches.plan order')
             sources,_=feeds.read_sources(ctx)
         need(ctx.board['board']['os_profile']==name and ctx.board['soc']['name']=='sm8550','profile selection')
         need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','OS identity')
@@ -395,6 +396,7 @@ def check_patches(u,x):
     files.update(re.findall(r'^(?:--- a/|\+\+\+ b/)([^\s]+)',USB_PATCH.read_text(),re.M))
     kit=u/'kits/XnuPrelink'
     files.add('libkern/crypto/register_crypto.c')
+    files.add('osfmk/console/video_console.c')
     files.update(('osfmk/kern/startup.c','libsa/bootstrap.cpp','iokit/bsddev/IOKitBSDInit.cpp'))
     sparse=kit/'patches'/SPARSE
     for patch in [*upstream.values(),sparse]:
@@ -588,6 +590,18 @@ def check_patches(u,x):
         need(tracefile.read_bytes() == prior45o, '45O rollback')
         need(apply(ADT_OBSERVER, False) and tracefile.read_bytes() == observed, '45O reapply')
         group.append(ADT_OBSERVER.stem)
+        inset = INSET_PATCH.read_bytes().replace(b'\r\n', b'\n')
+        need(hashlib.sha256(inset).hexdigest() == '69370efe65c18133833d055c60d40c1ebe8cd9510581c03999bd7d4596574fee', '45P console digest')
+        console = root/'osfmk/console/video_console.c'
+        prior45p = console.read_bytes()
+        need(apply(INSET_PATCH, True) and apply(INSET_PATCH, False), '45P apply')
+        adjusted = console.read_bytes()
+        need(adjusted.count(b'nx45p_map_cell(&xx, yy)') == 2 and
+             adjusted.count(b'vinfo.v_columns -= NX45P_LEFT + NX45P_RIGHT;') == 1, '45P glyph/cursor/grid')
+        subprocess.run(['git','apply','--no-index','--reverse',str(INSET_PATCH)],cwd=root,check=True)
+        need(console.read_bytes().replace(b'\r\n', b'\n') == prior45p, '45P rollback')
+        need(apply(INSET_PATCH, False) and console.read_bytes() == adjusted, '45P reapply')
+        group.append(INSET_PATCH.stem)
         provider=(root/'osfmk/prng/prng_random.c').read_text()
         need(provider.count('STARTUP(EARLY_BOOT, STARTUP_RANK_FIRST, source_corecrypto14_bootstrap);')==1
              and 'source_corecrypto14_status = corecrypto_kext_start(&info, NULL);' in provider

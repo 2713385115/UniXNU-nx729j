@@ -1,0 +1,60 @@
+--- a/osfmk/console/video_console.c
++++ b/osfmk/console/video_console.c
+@@ -1611,11 +1611,37 @@
+ 	}
+ }
+ 
++/* NX729J 45P: leave the cracked left edge outside the text grid.
++ * Keep full-width scanlines for scrolling, clears and graphics. */
++enum { NX45P_LEFT = 24, NX45P_RIGHT = 8 };
++
++static inline bool
++nx45p_panel(void)
++{
++	return vinfo.v_width == 1116 && vinfo.v_height == 2480 &&
++	       vinfo.v_depth == 32 && ISO_CHAR_WIDTH == 8;
++}
++
++static inline bool
++nx45p_map_cell(unsigned int *x, unsigned int y)
++{
++	if (nx45p_panel()) {
++		if (*x >= vinfo.v_columns || y >= vinfo.v_rows) {
++			return false;
++		}
++		*x += NX45P_LEFT;
++	}
++	return true;
++}
++
+ static void
+ vc_paint_char(unsigned int xx, unsigned int yy, unsigned char ch, int attrs,
+     unsigned char ch_previous, int attrs_previous)
+ {
+ 	if (!vinfo.v_depth) {
++		return;
++	}
++	if (!nx45p_map_cell(&xx, yy)) {
+ 		return;
+ 	}
+ 
+@@ -1704,6 +1730,9 @@
+ 	int line, col;
+ 
+ 	if (!vinfo.v_depth) {
++		return;
++	}
++	if (!nx45p_map_cell(&xx, yy)) {
+ 		return;
+ 	}
+ 
+@@ -2779,6 +2808,9 @@
+ {
+ 	vinfo.v_rows = vinfo.v_height / ISO_CHAR_HEIGHT;
+ 	vinfo.v_columns = vinfo.v_width / ISO_CHAR_WIDTH;
++	if (nx45p_panel()) {
++		vinfo.v_columns -= NX45P_LEFT + NX45P_RIGHT;
++	}
+ 	vinfo.v_rowscanbytes = ((vinfo.v_depth + 7) / 8) * vinfo.v_width;
+ 	vc_uiscale = vinfo.v_scale;
+ 	if (vc_uiscale > kMaxProgressData) {

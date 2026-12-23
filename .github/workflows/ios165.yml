@@ -1,14 +1,14 @@
-name: NX729J 20F66 45O sealed device diagnostic
+name: NX729J 20F66 45P inset console diagnostic
 on:
   push:
-    branches: ['port/nx729j-20f66-device-45o']
+    branches: ['port/nx729j-20f66-console-45p']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 e9b9c127dfe2fd9c607224ab9e60ce7f5fd4d30a60b47584ea3cb025b75bd427') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 e3fea7cb1b7cdad1926e59684fcecf7eb07434141ed79dd39586838bb14bb53b') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     # Runs 54 and 55 got no ARM host. Cross-compile diagnostics; keep handoff on ARM.
     runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 240
@@ -351,7 +351,7 @@ jobs:
           fi
 
   firmware:
-    if: false  # 45O is build-only; no firmware job.
+    if: false  # 45P is build-only; no firmware job.
     runs-on: macos-26
     timeout-minutes: 45
     env:
