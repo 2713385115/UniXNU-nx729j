@@ -1,14 +1,14 @@
 name: NX729J 20F66 45Q ADT diagnostic
 on:
   push:
-    branches: ['port/nx729j-20f66-adt-45q-clang-r1']
+    branches: ['port/nx729j-20f66-adt-45q-clang-r2']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 6970a1542b45372b5c559f31d9f7c49a0c4391e86275ba8a4cae11060b1b876c') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 b42aa084bac774ef1567d49597506f4cf82a337a5e8eb16ad56f77b1eb66e35d') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     # 45Q: runs 61/62 got no macOS 26 ARM host. Keep the handoff on ARM64.
     runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-15' || 'macos-26-intel' }}
     timeout-minutes: 240
