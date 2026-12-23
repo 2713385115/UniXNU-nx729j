@@ -1,16 +1,16 @@
 name: NX729J 20F66 45Q ADT diagnostic
 on:
   push:
-    branches: ['port/nx729j-20f66-adt-45q-clang-r3']
+    branches: ['port/nx729j-20f66-adt-45q-arm26']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 36434af0a6f408be98e4be0e799af6d63d353658bf07759ecd96b0bc30b9d51f') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
-    # 45Q: runs 61/62 got no macOS 26 ARM host. Keep the handoff on ARM64.
-    runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-15' || 'macos-26-intel' }}
+    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 51dbb0e92ccd788e31bfce093b598414ddaa3a23d280db5ec37985c8c1bd8124') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    # 45Q: use the ARM64 image and Xcode version from successful run 60.
+    runs-on: macos-26
     timeout-minutes: 240
     env:
       STAGE3: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 ') }}
@@ -47,12 +47,12 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = arm64
           sw_vers -productVersion
-          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          export DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
           test -d "$DEVELOPER_DIR"
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
-          xcodebuild -version | grep -Fx 'Xcode 26.3'
-          xcrun --sdk iphoneos --show-sdk-version | grep -Fx '26.2'
+          xcodebuild -version | grep -Fx 'Xcode 26.6'
+          xcrun --sdk iphoneos --show-sdk-version | grep -Fx '26.5'
           xcrun --sdk iphoneos --find mig
       - name: Check and install missing build dependencies
         run: |
