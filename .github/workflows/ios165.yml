@@ -9,8 +9,8 @@ permissions:
 jobs:
   native:
     if: (startsWith(github.event.head_commit.message, '[build-20f66] ') || startsWith(github.event.head_commit.message, '[handoff-20f66] ')) && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
-    # Same ARM64 runner as run 53, without requesting a firmware handoff.
-    runs-on: macos-26
+    # Runs 54 and 55 got no ARM host. Cross-compile diagnostics; keep handoff on ARM.
+    runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 240
     env:
       STAGE3: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 ') }}
