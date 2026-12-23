@@ -21,6 +21,7 @@ ORDER_PATCH = HERE/'nx729j-45h-order.patch'
 REG_PATCH = HERE/'nx729j-45i-reg-status.patch'
 LIFETIME_PATCH = HERE/'nx729j-45j-reg-lifetime.patch'
 SCREEN_PATCH = HERE/'nx729j-45k-screen.patch'
+ADT_OBSERVER = HERE/'nx729j-45o-adt-observe.patch'
 LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH,FLAGS_PATCH,USB_PATCH)
 SPARSE = 'xnu-10063.141.1-sparse-index.patch'
 RECORD_RULE = 'makedefs/MakeInc.rule'
@@ -54,7 +55,7 @@ def stage_probe(root,probe):
     shutil.copyfile(HERE/'series',patchdir/'series')
     (root/'scripts').mkdir(exist_ok=True)
     shutil.copyfile(HERE/'build-nx-usblog.py',root/'scripts/build-nx-usblog.py')
-    for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH, LIFETIME_PATCH, SCREEN_PATCH):
+    for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH, LIFETIME_PATCH, SCREEN_PATCH, ADT_OBSERVER):
         shutil.copyfile(patch,patchdir/patch.name)
     for key in SAMPLE:
         if key in REPLACED:
@@ -125,7 +126,7 @@ def resolve_board(u,soc):
             env=kernel.version_env({},ctx)
             kit=feeds.Module('kit','XnuPrelink',u/'kits/XnuPrelink')
             order=[p.stem for p in patches.plan(ctx,{('kit',kit.name):kit})]
-            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem,ORDER_PATCH.stem,REG_PATCH.stem,LIFETIME_PATCH.stem,SCREEN_PATCH.stem],'patches.plan order')
+            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem,ORDER_PATCH.stem,REG_PATCH.stem,LIFETIME_PATCH.stem,SCREEN_PATCH.stem,ADT_OBSERVER.stem],'patches.plan order')
             sources,_=feeds.read_sources(ctx)
         need(ctx.board['board']['os_profile']==name and ctx.board['soc']['name']=='sm8550','profile selection')
         need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','OS identity')
@@ -575,6 +576,18 @@ def check_patches(u,x):
         need(prior45k==[f.read_bytes() for f in paths45k],'45K rollback changed sources')
         need(apply(SCREEN_PATCH,False),'45K reapply')
         group.append(SCREEN_PATCH.stem)
+        observer = ADT_OBSERVER.read_bytes().replace(b'\r\n', b'\n')
+        need(hashlib.sha256(observer).hexdigest() == '813ff41608a17533ba3833e60b76b6b07b74412603e4c94893b70cfb0acc49e2', '45O observer digest')
+        need(not any(line.startswith(b'-') and not line.startswith(b'--- a/') for line in observer.splitlines()), '45O additive only')
+        prior45o = tracefile.read_bytes()
+        need(apply(ADT_OBSERVER, True) and apply(ADT_OBSERVER, False), '45O apply')
+        observed = tracefile.read_bytes()
+        need(observed.replace(b'\r\n', b'\n').count(b"nx729j_45j_snapshot('I');\n\t\tnx45o_report_adt();") == 1 and
+             observed.count(b'NX729J 45O DT ') == 1, '45O entry marker')
+        subprocess.run(['git','apply','--no-index','--reverse',str(ADT_OBSERVER)],cwd=root,check=True)
+        need(tracefile.read_bytes() == prior45o, '45O rollback')
+        need(apply(ADT_OBSERVER, False) and tracefile.read_bytes() == observed, '45O reapply')
+        group.append(ADT_OBSERVER.stem)
         provider=(root/'osfmk/prng/prng_random.c').read_text()
         need(provider.count('STARTUP(EARLY_BOOT, STARTUP_RANK_FIRST, source_corecrypto14_bootstrap);')==1
              and 'source_corecrypto14_status = corecrypto_kext_start(&info, NULL);' in provider

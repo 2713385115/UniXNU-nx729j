@@ -1,14 +1,14 @@
-name: NX729J 20F66 build evidence 45M
+name: NX729J 20F66 ADT observer 45O
 on:
   push:
-    branches: ['port/nx729j-20f66-evidence-45m']
+    branches: ['port/nx729j-20f66-adt-45o']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: (startsWith(github.event.head_commit.message, '[build-20f66] ') || startsWith(github.event.head_commit.message, '[handoff-20f66] ')) && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: startsWith(github.event.head_commit.message, '[build-20f66] ') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     # Runs 54 and 55 got no ARM host. Cross-compile diagnostics; keep handoff on ARM.
     runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 240
@@ -351,7 +351,7 @@ jobs:
           fi
 
   firmware:
-    if: (startsWith(github.event.head_commit.message, '[firmware-20f66] ') || startsWith(github.event.head_commit.message, '[empty-20f66] ') || startsWith(github.event.head_commit.message, '[sealed-20f66] ')) && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: false  # 45O is build-only; no firmware job.
     runs-on: macos-26
     timeout-minutes: 45
     env:

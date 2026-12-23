@@ -1,0 +1,45 @@
+--- a/libkern/c++/OSKext.cpp
++++ b/libkern/c++/OSKext.cpp
+@@ -51,6 +51,7 @@
+ #include <uuid/uuid.h>
+ #include <sys/random.h>
+ #include <pexpert/pexpert.h>
++#include <pexpert/device_tree.h>
+ 
+ #include <sys/pgo.h>
+ 
+@@ -8226,6 +8227,26 @@
+ 
+ extern "C" void nx729j_45j_snapshot(int phase);
+ 
++/* NX729J 45O: observe one public ADT label; never modify boot inputs. */
++static void
++nx45o_report_adt(void)
++{
++	static const char expected[] = "sha2-384";
++	DTEntry chosen = NULL;
++	const void *value = NULL;
++	unsigned int length = 0;
++	const int node_rc = SecureDTLookupEntry(NULL, "/chosen", &chosen);
++	const bool queried = node_rc == kSuccess && chosen != NULL;
++	const int prop_rc = queried ?
++	    SecureDTGetProperty(chosen, "crypto-hash-method", &value, &length) : 0;
++	const bool found = queried && prop_rc == kSuccess;
++	const bool match = found && value != NULL && length == sizeof(expected) &&
++	    memcmp(value, expected, sizeof(expected)) == 0;
++	printf("    NX729J 45O DT n=%d q=%d p=%d len=%u eq=%d\n",
++	    node_rc, queried ? 1 : 0, prop_rc, found ? length : 0U, match ? 1 : 0);
++}
++
++
+ /* NX729J 45G: observe registration timing only. No address or key data. */
+ static void
+ nx45g_trace_start(const char *name, const char *event, int status)
+@@ -8247,6 +8268,7 @@
+ 		nx729j_45j_snapshot('C');
+ 	} else if (strcmp(name, "com.apple.security.AppleImage4") == 0 && strcmp(event, "entry") == 0) {
+ 		nx729j_45j_snapshot('I');
++		nx45o_report_adt();
+ 	}
+ }
+ 
