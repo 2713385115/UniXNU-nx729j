@@ -1,4 +1,4 @@
-"""45L: read-only, allowlisted evidence collected after cloud.py prelink."""
+"""45M: read-only, allowlisted evidence collected after cloud.py prelink."""
 import hashlib
 import json
 import os
@@ -63,12 +63,21 @@ def defines(args):
     return result
 
 
+def unit_names(unit):
+    # XNU MakeInc.rule: config replaces only the last source character
+    # with 'o'. -MJ appends .json and -MF substitutes the final o with d.
+    need(unit in UNITS)
+    source = unit + ('.cpp' if unit in ('OSKext', 'bootstrap') else '.c')
+    return source, source[:-1]+'o', source[:-1]+'d'
+
+
 def dep_list(text, unit):
     # Clang -MD -MP: one rule with continuations, followed by phony rules.
     rows = text.replace('\\\n', ' ').splitlines()
     need(rows and len(rows[0]) < 8_000_000)
     targets, sep, deps = rows[0].partition(':')
-    need(sep and any(Path(x).name == unit+'.o' for x in shlex.split(targets)))
+    _, obj_name, _ = unit_names(unit)
+    need(sep and any(Path(x).name == obj_name for x in shlex.split(targets)))
     tokens = shlex.split(deps, comments=False)
     need(tokens and len(tokens) < 50000)
     return [x.replace('$$', '$') for x in tokens]
@@ -81,7 +90,8 @@ def under(parent, path):
 
 
 def unit_report(unit, obj, tree):
-    recs = [p for p in obj.rglob(unit+'.o.json') if p.parent.name == 'DEVELOPMENT']
+    source, obj_name, dep_name = unit_names(unit)
+    recs = [p for p in obj.rglob(obj_name+'.json') if p.parent.name == 'DEVELOPMENT']
     row = {'record': 'unavailable' if not recs else 'ambiguous', 'deps': 'unavailable'}
     if len(recs) != 1:
         return row
@@ -90,13 +100,12 @@ def unit_report(unit, obj, tree):
         rec = json.loads(recipe.read_text().strip().rstrip(','))
         args = rec['arguments']
         need(isinstance(args, list) and all(isinstance(x, str) for x in args))
-        need(Path(rec['file']).stem == unit)
+        need(Path(rec['file']).name == source)
         cwd = Path(rec['directory'])
         need(cwd.is_absolute())
         row.update(record='present', defines=defines(args))
         cwd = under(tree, cwd)
-        # MakeInc.rule writes siblings foo.o.json and foo.d.
-        sibling = recipe.with_name(unit+'.d')
+        sibling = recipe.with_name(dep_name)
         if not sibling.is_file():
             row['reason'] = 'depfile_missing'
             return row
@@ -160,7 +169,7 @@ def collect(u):
                                        text=True, stderr=subprocess.DEVNULL)
     version = re.search(r'clang version ([0-9.]+)', compiler)
     merged = work/'.config'
-    report.update(schema=1, build='45L', run_id=rid, revision=rev, xnu_commit=source,
+    report.update(schema=1, build='45M', run_id=rid, revision=rev, xnu_commit=source,
                   unixnu_commit=head(u), kit_commit=head(u/'kits/XnuPrelink'),
                   kernelcache_sha256=data['original_sha256'], profile_tags=tags,
                   sdk_clang_version=version[1] if version else 'unavailable',
@@ -172,18 +181,18 @@ def collect(u):
 
 if __name__ == '__main__':
     try:
-        output = Path('nx729j-45l-evidence.json')
+        output = Path('nx729j-45m-evidence.json')
         report = collect(Path(sys.argv[1]).resolve(strict=True))
         raw = json.dumps(report, sort_keys=True, indent=2, ensure_ascii=True) + '\n'
         need(len(raw) <= 131072)
         with output.open('x', encoding='ascii', newline='\n') as f:
             f.write(raw)
         found = sum(row['deps']=='present' for row in report['units'].values())
-        print(f"::notice::45L static evidence sha256={sha(output)} deps={found}/{len(UNITS)} kernel={report['kernel_sha256']}")
+        print(f"::notice::45M static evidence sha256={sha(output)} deps={found}/{len(UNITS)} kernel={report['kernel_sha256']}")
         summary = os.getenv('GITHUB_STEP_SUMMARY')
         if summary:
             with open(summary, 'a', encoding='utf8') as s:
-                print('### 45L / static build evidence (not runtime ABI validation)', file=s)
+                print('### 45M / static build evidence (not runtime ABI validation)', file=s)
                 print(f"Kernel SHA-256: {report['kernel_sha256']}", file=s)
                 print(f"\nXNU: {report['xnu_commit']}; SDK clang: {report['sdk_clang_version']}", file=s)
                 print('\n| Unit | Compile record | Dependencies | Selected headers | Unresolved |', file=s)
@@ -193,7 +202,8 @@ if __name__ == '__main__':
                     print(f"| {unit} | {row['record']} | {row['deps']} | {hits} | "
                           f"{row.get('unresolved_selected', 'n/a')} |", file=s)
                 print('\nOnly allowlisted headers counted. Missing data is not a pass.', file=s)
-        if not found:
-            print('::warning::45L: no usable depfiles; do not infer included headers from profile tags.')
+        if found != len(UNITS):
+            gaps = ', '.join(k for k in UNITS if report['units'][k]['deps'] != 'present')
+            print(f'::warning::45M: incomplete dependency evidence for {gaps}')
     except Exception as e:
-        sys.exit('45L evidence unavailable: '+type(e).__name__)
+        sys.exit('45M evidence unavailable: '+type(e).__name__)

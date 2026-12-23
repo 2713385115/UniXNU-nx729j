@@ -64,6 +64,52 @@ class Evidence(unittest.TestCase):
         (another/self.rec.name).write_text('{}')
         self.assertEqual(self.collect()['record'], 'ambiguous')
 
+    def make_cpp(self, name, module):
+        folder = self.obj/module/'DEVELOPMENT'
+        folder.mkdir(parents=True, exist_ok=True)
+        rec = folder/(name+'.cpo.json')
+        dep = folder/(name+'.cpd')
+        rec.write_text(json.dumps(dict(file=name+'.cpp', directory=str(folder),
+                                      arguments=['clang++']))+',\n')
+        dep.write_text(name+'.cpo: '+name+'.cpp OSKext.h\nOSKext.h:\n')
+        (folder/'OSKext.h').write_text('fixture')
+        return rec, dep
+
+    def test_six_units(self):
+        for name, module in [('OSKext', 'libkern'), ('bootstrap', 'libsa')]:
+            self.make_cpp(name, module)
+        for name in ['prng_random', 'startup', 'mac_base']:
+            (self.cwd/(name+'.o.json')).write_text(self.rec.read_text().replace('register_crypto.c', name+'.c'))
+            (self.cwd/(name+'.d')).write_text(self.dep.read_text().replace('register_crypto.o', name+'.o').replace('register_crypto.c', name+'.c'))
+        for unit in ev.UNITS:
+            with self.subTest(unit=unit):
+                r = ev.unit_report(unit, self.obj, self.tree)
+                self.assertEqual((r['record'], r['deps']), ('present', 'present'))
+                self.assertEqual(r['unresolved_selected'], 0)
+                self.assertEqual(len(r['selected_headers']), 1)
+
+    def test_cpp_wrong_target(self):
+        rec, dep = self.make_cpp('OSKext', 'libkern')
+        dep.write_text('OSKext.o: OSKext.cpp OSKext.h')
+        self.assertEqual(ev.unit_report('OSKext', self.obj, self.tree)['deps'], 'unavailable')
+
+    def test_cpp_no_c_fallback(self):
+        rec, dep = self.make_cpp('bootstrap', 'libsa')
+        dep.rename(dep.with_name('bootstrap.d'))
+        self.assertEqual(ev.unit_report('bootstrap', self.obj, self.tree)['reason'], 'depfile_missing')
+        rec.rename(rec.with_name('bootstrap.o.json'))
+        self.assertEqual(ev.unit_report('bootstrap', self.obj, self.tree)['record'], 'unavailable')
+
+    def test_cpp_wrong_source(self):
+        rec, dep = self.make_cpp('OSKext', 'libkern')
+        rec.write_text(rec.read_text().replace('OSKext.cpp','OSKext.c'))
+        self.assertEqual(ev.unit_report('OSKext', self.obj, self.tree)['record'], 'invalid')
+
+    def test_cpp_ambiguous(self):
+        self.make_cpp('bootstrap', 'libsa')
+        self.make_cpp('bootstrap', 'other')
+        self.assertEqual(ev.unit_report('bootstrap', self.obj, self.tree)['record'], 'ambiguous')
+
     def test_flags(self):
         r = ev.config('CONFIG_OTHER=private\nCONFIG_XNU_NATIVE_AES=n\n'
                       'CONFIG_XNU_CRYPTO_BOOTSTRAP="prelinked"\nCONFIG_XNU_NATIVE_UFS=unexpected')

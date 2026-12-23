@@ -1,7 +1,7 @@
-name: NX729J 20F66 build evidence 45L
+name: NX729J 20F66 build evidence 45M
 on:
   push:
-    branches: ['port/nx729j-20f66-evidence-45l']
+    branches: ['port/nx729j-20f66-evidence-45m']
 
 permissions:
   contents: read
@@ -9,8 +9,8 @@ permissions:
 jobs:
   native:
     if: (startsWith(github.event.head_commit.message, '[build-20f66] ') || startsWith(github.event.head_commit.message, '[handoff-20f66] ')) && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
-    # Hosted ARM64 capacity unavailable in runs 7 and 8. Target remains arm64.
-    runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-26' || 'macos-26-intel' }}
+    # Same ARM64 runner as run 53, without requesting a firmware handoff.
+    runs-on: macos-26
     timeout-minutes: 240
     env:
       STAGE3: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 ') }}
@@ -147,15 +147,15 @@ jobs:
       - name: Verify candidate and unchanged component code
         id: verify_prelink
         run: python3 device/targets/ios-16.5-20F66/cloud.py prelink --unixnu UniXNU --board probe
-      - name: Verify 45L reporter against offline fixtures
+      - name: Verify 45M reporter against offline fixtures
         run: python3 -I -B device/targets/ios-16.5-20F66/test_evidence45l.py
-      - name: Collect 45L static evidence from verified build
+      - name: Collect 45M static evidence from verified build
         run: python3 -I -B device/targets/ios-16.5-20F66/evidence45l.py UniXNU
-      - name: Retain only allowlisted 45L metadata separately
+      - name: Retain only allowlisted 45M metadata separately
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: nx729j-45l-evidence
-          path: nx729j-45l-evidence.json
+          name: nx729j-45m-evidence
+          path: nx729j-45m-evidence.json
           if-no-files-found: error
           retention-days: 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
