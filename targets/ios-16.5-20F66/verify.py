@@ -19,6 +19,7 @@ FLAGS_PATCH = HERE/'cflags-extra-8796.patch'
 USB_PATCH = HERE/'nx729j-8796.121.2-usblog.patch'
 ORDER_PATCH = HERE/'nx729j-45h-order.patch'
 REG_PATCH = HERE/'nx729j-45i-reg-status.patch'
+LIFETIME_PATCH = HERE/'nx729j-45j-reg-lifetime.patch'
 LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH,FLAGS_PATCH,USB_PATCH)
 SPARSE = 'xnu-10063.141.1-sparse-index.patch'
 RECORD_RULE = 'makedefs/MakeInc.rule'
@@ -52,7 +53,7 @@ def stage_probe(root,probe):
     shutil.copyfile(HERE/'series',patchdir/'series')
     (root/'scripts').mkdir(exist_ok=True)
     shutil.copyfile(HERE/'build-nx-usblog.py',root/'scripts/build-nx-usblog.py')
-    for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH):
+    for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH, LIFETIME_PATCH):
         shutil.copyfile(patch,patchdir/patch.name)
     for key in SAMPLE:
         if key in REPLACED:
@@ -123,7 +124,7 @@ def resolve_board(u,soc):
             env=kernel.version_env({},ctx)
             kit=feeds.Module('kit','XnuPrelink',u/'kits/XnuPrelink')
             order=[p.stem for p in patches.plan(ctx,{('kit',kit.name):kit})]
-            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem,ORDER_PATCH.stem,REG_PATCH.stem],'patches.plan order')
+            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem,ORDER_PATCH.stem,REG_PATCH.stem,LIFETIME_PATCH.stem],'patches.plan order')
             sources,_=feeds.read_sources(ctx)
         need(ctx.board['board']['os_profile']==name and ctx.board['soc']['name']=='sm8550','profile selection')
         need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','OS identity')
@@ -546,6 +547,20 @@ def check_patches(u,x):
              b''.join(line for line in reg if b'NX729J 45I REG' not in line)==pristine_reg,
              '45I diagnostics changed registration logic')
         group.append(REG_PATCH.stem)
+        tracefile = root/'libkern/c++/OSKext.cpp'
+        lifetime = LIFETIME_PATCH.read_bytes().replace(b'\r\n', b'\n')
+        need(hashlib.sha256(lifetime).hexdigest() == '456191cc7d555691b0de9109d0efa20118653d8eab1e354df294835b71fc6ed0', '45J patch digest')
+        need(not any(x.startswith(b"-") and not x.startswith(b"--- a/") for x in lifetime.splitlines()),
+             '45J must be additive')
+        prior = [f.read_bytes() for f in (regfile,tracefile)]
+        need(apply(LIFETIME_PATCH,True) and apply(LIFETIME_PATCH,False), '45J lifetime observations')
+        need(b'NX729J 45J REG %c calls=%u ready=%d set=%d same=%d' in regfile.read_bytes()
+             and all(tracefile.read_bytes().count(call)==1 for call in
+                     (b"nx729j_45j_snapshot('C');", b"nx729j_45j_snapshot('I');")), '45J observation sites')
+        subprocess.run(['git','apply','--no-index','--reverse',str(LIFETIME_PATCH)],cwd=root,check=True)
+        need(prior==[f.read_bytes() for f in (regfile,tracefile)], '45J rollback mismatch')
+        need(apply(LIFETIME_PATCH,False), '45J reapply')
+        group.append(LIFETIME_PATCH.stem)
         provider=(root/'osfmk/prng/prng_random.c').read_text()
         need(provider.count('STARTUP(EARLY_BOOT, STARTUP_RANK_FIRST, source_corecrypto14_bootstrap);')==1
              and 'source_corecrypto14_status = corecrypto_kext_start(&info, NULL);' in provider

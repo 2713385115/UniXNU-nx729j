@@ -143,7 +143,8 @@ def check_output(u):
     need(b'NX729J 45I REG enter\n' in raw, 'missing 45I registration entry')
     for rc in (b'0', b'-1'):
         need(b'NX729J 45I REG supplied=%d ready=%d rc='+rc+b'\n' in raw, 'missing 45I registration log')
-    print('::notice::NX729J 45I registration + 45H order + 45G USB markers; hardware unverified')
+    need(b'NX729J 45J REG %c calls=%u ready=%d set=%d same=%d\n' in raw, 'missing 45J lifetime marker')
+    print('::notice::NX729J 45J lifetime + 45I registration + 45H order + 45G USB markers; hardware unverified')
     print('Native XNU only:',len(raw),'bytes; SHA-256:',digest)
 
 

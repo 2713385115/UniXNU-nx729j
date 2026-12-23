@@ -1,7 +1,7 @@
-name: NX729J 20F66 registration diagnostics 45I
+name: NX729J 20F66 registration lifetime 45J
 on:
   push:
-    branches: ['port/nx729j-20f66-reg-45i']
+    branches: ['port/nx729j-20f66-reg-45j']
 
 permissions:
   contents: read

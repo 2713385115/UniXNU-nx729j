@@ -1,0 +1,61 @@
+--- a/libkern/crypto/register_crypto.c
++++ b/libkern/crypto/register_crypto.c
+@@ -34,9 +34,25 @@
+ SECURITY_READ_ONLY_LATE(bool) crypto_init = false;
+ SECURITY_READ_ONLY_LATE(crypto_functions_t) g_crypto_funcs = NULL;
+ 
++/* NX729J 45J: count calls, never dereference or print a table address. */
++static unsigned int nx45j_calls;
++static SECURITY_READ_ONLY_LATE(crypto_functions_t) nx45j_first = NULL;
++
++extern void nx729j_45j_snapshot(int phase);
++void
++nx729j_45j_snapshot(int phase)
++{
++	const crypto_functions_t current = g_crypto_funcs;
++	const int same = nx45j_first == NULL ? -1 : (current == nx45j_first ? 1 : 0);
++	printf("NX729J 45J REG %c calls=%u ready=%d set=%d same=%d\n",
++	    phase, __atomic_load_n(&nx45j_calls, __ATOMIC_RELAXED),
++	    crypto_init ? 1 : 0, current != NULL ? 1 : 0, same);
++}
++
+ int
+ register_crypto_functions(const crypto_functions_t funcs)
+ {
++	(void)__atomic_fetch_add(&nx45j_calls, 1u, __ATOMIC_RELAXED);
+ 	printf("NX729J 45I REG enter\n");
+ 	if (g_crypto_funcs) {
+ 		printf("NX729J 45I REG supplied=%d ready=%d rc=-1\n", funcs != NULL, crypto_init ? 1 : 0);
+@@ -45,6 +61,9 @@
+ 
+ 	g_crypto_funcs = funcs;
+ 	crypto_init = true;
++	if (nx45j_first == NULL && funcs != NULL) {
++		nx45j_first = funcs;
++	}
+ 
+ 	printf("NX729J 45I REG supplied=%d ready=%d rc=0\n", funcs != NULL, crypto_init ? 1 : 0);
+ 	return 0;
+--- a/libkern/c++/OSKext.cpp
++++ b/libkern/c++/OSKext.cpp
+@@ -8194,6 +8194,8 @@
+ 
+ /*********************************************************************
+ *********************************************************************/
++extern "C" void nx729j_45j_snapshot(int phase);
++
+ /* NX729J 45G: observe registration timing only. No address or key data. */
+ static void
+ nx45g_trace_start(const char *name, const char *event, int status)
+@@ -8210,6 +8212,11 @@
+ 	const int ready = -1;
+ #endif
+ 	printf("NX729J 45G KEXT %s %s init=%d rc=%d\n", name, event, ready, status);
++	if (strcmp(name, "com.apple.kec.corecrypto") == 0 && strcmp(event, "return") == 0) {
++		nx729j_45j_snapshot('C');
++	} else if (strcmp(name, "com.apple.security.AppleImage4") == 0 && strcmp(event, "entry") == 0) {
++		nx729j_45j_snapshot('I');
++	}
+ }
+ 
+ OSReturn
