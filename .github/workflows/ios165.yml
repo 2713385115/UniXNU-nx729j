@@ -1,14 +1,14 @@
-name: NX729J 20F66 45P inset console diagnostic
+name: NX729J 20F66 45Q ADT diagnostic
 on:
   push:
-    branches: ['port/nx729j-20f66-console-45p']
+    branches: ['port/nx729j-20f66-adt-45q']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 e3fea7cb1b7cdad1926e59684fcecf7eb07434141ed79dd39586838bb14bb53b') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 36b91237fd4ddfedc1ae0cb881f2464f7ec2a189e7ec53e542e8f21c3b146138') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     # Runs 54 and 55 got no ARM host. Cross-compile diagnostics; keep handoff on ARM.
     runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 240
@@ -351,7 +351,7 @@ jobs:
           fi
 
   firmware:
-    if: false  # 45P is build-only; no firmware job.
+    if: false  # 45Q is build-only; no firmware job.
     runs-on: macos-26
     timeout-minutes: 45
     env:

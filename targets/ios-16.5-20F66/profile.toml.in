@@ -83,6 +83,10 @@ model = "iPhone10,6"
 target-type = "D221"
 compatible = "D221AP"
 
+# Match the manifest-verified D221AP 20F66 DeviceTree. OS input, not board data.
+[adt.chosen.string]
+crypto-hash-method = "sha2-384"
+
 [adt.product.string]
 product-name = "iPhone X"
 product-description = "iPhone X"

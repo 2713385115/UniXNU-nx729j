@@ -5,6 +5,14 @@
 和 [预链接指南](https://unixnu.com/zh/concepts/prelink)。UniXNU 733ec93c 没有现成的 20F66 profile。
 本地解析使用完整名称 ios-16.5-20F66；上游 --os 16 的短名称按 iPadOS 寻找，不能用来选择本目标。
 
+## 45P 实机观察与 45Q 主机对照
+
+- 基线：[第 60 轮](https://github.com/2713385115/UniXNU-nx729j/actions/runs/51345549015)，NX729J、20F66、提交 3f7b46de5a3d04af6d250769c0132a8a1be92ce4。阶段 3 镜像 SHA-256 为 8dc597ec317b45a39f7871be4dc877abf09f004f5cb97ffa6cd2371f39e87315。
+- 真机照片：控制台内收生效。AppleImage4 entry 后读到 45O DT n=1 q=1 p=-1 len=0 eq=0，随后出现 failed to get crypto algorithm: 2，未见 AppleImage4 return。45O 是观测点名称，不是本轮镜像版本。属性读取失败时探针用 0 表示长度，不能推断属性为空，也不能凭此认定 panic 根因。
+- [UniXNU 设备树规范](https://unixnu.com/porting/device-tree) 将该项定义为 /chosen 字符串。[迁移指南](https://unixnu.com/porting/migration) 将 OS 属性放在 OS profile。45Q 对照经 BuildManifest 摘要核验的 D221AP DeviceTree，仅在此 20F66 profile 中补齐 crypto-hash-method。原始值为 sha2-384 加一个 NUL，共 9 字节；不从其它 OS 复制整张表。
+- 主机验证：verify.py 检查原始树、生成树；handoff.py 检查两种树；fat_probe.py 核对打包回读。45P→45Q 生成树 12972→13020 字节，带 TrustCache 占位的树 13024→13072 字节，忽略随机种子后只增加一个属性。尚未完成 45Q 云端打包或实机测试。
+- 下一次实机：先核对 n=1 q=1 p=1 len=9 eq=1，再独立记录 AppleImage4 return、下一条检查点或 panic。属性匹配不等于初始化通过。若同一 panic 仍在，不能再把缺失字段视为唯一原因。
+
 ## 复现
 
 Python 3.11+、lzfse 0.4.2.post1、Git。按设备仓库 docs/pins.json 准备 UniXNU、SM8550、

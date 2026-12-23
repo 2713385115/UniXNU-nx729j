@@ -262,6 +262,15 @@ def check_panic_adt(tree):
          'unexpected panic memory size')
 
 
+def check_image4_method(tree):
+    """20F66 expects an exact NUL-terminated string, not a prefix or padded value."""
+    name = 'crypto-hash-method'
+    method = CONFIG['adt']['chosen']['string'][name]
+    need(method == 'sha2-384', 'unexpected 20F66 hash method')
+    need(tree['/device-tree/chosen'].get(name) == method.encode('ascii') + b'\0',
+         '20F66 /chosen/crypto-hash-method missing or malformed')
+
+
 def read_apple(tree):
     import struct
     at=0
@@ -280,6 +289,8 @@ def read_apple(tree):
             name,size=struct.unpack('<32sI',take(36))
             name=name.split(b'\0',1)[0].decode()
             size&=0x7fffffff
+            if name == 'crypto-hash-method':
+                need(name not in props, 'duplicate crypto-hash-method')
             props[name]=take(size)
             take((-size)%4)
         path=parent+'/'+props.get('name',b'?').split(b'\0',1)[0].decode()
@@ -297,6 +308,7 @@ def check_tree(manifest, image, hardware, board):
                  if item['Info']['RestoreBehavior']=='Erase' and item['Info']['DeviceClass']==CONFIG['ipsw']['device_class']]
     need(hashlib.sha384(image).digest()==identity['Manifest']['DeviceTree']['Digest'],'DeviceTree digest')
     original=read_apple(lzfse.decompress(im4p_payload(image)))
+    check_image4_method(original)
     for section,path in [('root','/device-tree'),('product','/device-tree/product')]:
         for key,string in CONFIG['adt'][section]['string'].items():
             need(original[path][key].split(b'\0')[0]==string.encode(), 'Apple DT '+key)
@@ -305,6 +317,7 @@ def check_tree(manifest, image, hardware, board):
     # OS identity from the selected IPSW, I/O solely from NX729J. No deployable ADT is written.
     fixture=devicetree.generate(hardware,board,unique_chip_id='1')
     tree=read_apple(fixture)
+    check_image4_method(tree)
     chosen=tree['/device-tree/chosen']
     need(chosen['chip-id']==struct.pack('<I',519) and 'root-matching' not in chosen,'stale ADT')
     root=tree['/device-tree']
@@ -325,6 +338,7 @@ def check_tree(manifest, image, hardware, board):
     a,n,b,m=struct.unpack('<QQQQ',tree['/device-tree/arm-io/intc']['reg'])
     need((base+a,n,base+b,m)==(0x17100000,65536,0x17180000,0x200000),'GIC')
     return dict(apple_dt_digest_ok=True,fixture_adt_bytes=len(fixture),cpu_count=len(cpus),
+                chosen_hash_method_matches_20f66=True,
                 gic_verified=True,panic_ram_reserved=False,firmware_tree_replaced=False,device_verified=False)
 
 

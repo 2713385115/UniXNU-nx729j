@@ -13,6 +13,23 @@ if __name__ == '__main__':
     sys.path.insert(0, str(Path(sys.argv.pop(1)).resolve()/'scripts'))
 
 
+class ChosenMethod(unittest.TestCase):
+    def test_exact_method(self):
+        from verify import check_image4_method
+        path, key = '/device-tree/chosen', 'crypto-hash-method'
+        valid = b'sha2-384\0'
+        check_image4_method({path: {key: valid}})
+        for value in (None, b'', valid[:-1], valid+b'\0', valid+b'x', b'unknown\0'):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'crypto-hash-method'):
+                check_image4_method({path: {} if value is None else {key: value}})
+
+    def test_duplicate(self):
+        from verify import read_apple
+        prop = struct.pack('<32sI12s', b'crypto-hash-method', 9, b'sha2-384\0')
+        with self.assertRaisesRegex(ValueError, 'duplicate crypto-hash-method'):
+            read_apple(struct.pack('<II', 2, 0) + prop + prop)
+
+
 class Volume(unittest.TestCase):
     def test_roots(self):
         data = bytes(229)

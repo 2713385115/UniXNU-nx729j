@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import tomllib
 
-from verify import need, read_apple
+from verify import need, read_apple, check_image4_method
 
 ARGS = ['-v', 'serial=0', 'cpus=1', 'qcom-usb-debug=1']
 MIB = 64
@@ -36,6 +36,7 @@ def validate(files, record, kernel, tree, trust):
     need(sha(adt) == record['adt_sha256'], 'FAT ADT digest')
     expected, actual = read_apple(tree), read_apple(adt)
     for decoded in (expected, actual):
+        check_image4_method(decoded)
         need(len(decoded['/device-tree/chosen'].pop('random-seed')) == 256, 'FAT seed')
     need(actual == expected, 'FAT ADT mismatch')
     return adt
@@ -66,6 +67,7 @@ def build(ctx, tmp, kernel, tree, trust):
     base = out/'EFI/UniXNU'
     files = {p.relative_to(base).as_posix(): p.read_bytes() for p in base.rglob('*') if p.is_file()}
     adt = validate(files, record, kernel, tree, trust)
+    print("::notice::45Q 20F66 FAT readback: chosen method matched (9 bytes); not boot tested")
     print(f"::notice::20F66 FAT readback: {fat.stat().st_size} bytes sha256={record['payload_sha256']}; "
           f"ADT={len(adt)}; unchanged kernel and trust; no Data, boot image or device")
     return adt

@@ -84,8 +84,9 @@
     "pc_relative": 235530
   },
   "apple_dt_digest_ok": true,
-  "fixture_adt_bytes": 12972,
+  "fixture_adt_bytes": 13020,
   "cpu_count": 8,
+  "chosen_hash_method_matches_20f66": true,
   "gic_verified": true,
   "panic_ram_reserved": false,
   "firmware_tree_replaced": false,
