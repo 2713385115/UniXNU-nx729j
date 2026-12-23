@@ -1,7 +1,7 @@
-name: NX729J 20F66 screen checkpoints 45K
+name: NX729J 20F66 build evidence 45L
 on:
   push:
-    branches: ['port/nx729j-20f66-screen-45k']
+    branches: ['port/nx729j-20f66-evidence-45l']
 
 permissions:
   contents: read
@@ -147,6 +147,17 @@ jobs:
       - name: Verify candidate and unchanged component code
         id: verify_prelink
         run: python3 device/targets/ios-16.5-20F66/cloud.py prelink --unixnu UniXNU --board probe
+      - name: Verify 45L reporter against offline fixtures
+        run: python3 -I -B device/targets/ios-16.5-20F66/test_evidence45l.py
+      - name: Collect 45L static evidence from verified build
+        run: python3 -I -B device/targets/ios-16.5-20F66/evidence45l.py UniXNU
+      - name: Retain only allowlisted 45L metadata separately
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: nx729j-45l-evidence
+          path: nx729j-45l-evidence.json
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: env.JOINT == 'true'
         with:
