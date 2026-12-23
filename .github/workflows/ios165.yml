@@ -1,14 +1,14 @@
 name: NX729J 20F66 45Q ADT diagnostic
 on:
   push:
-    branches: ['port/nx729j-20f66-adt-45q-arm15']
+    branches: ['port/nx729j-20f66-adt-45q-clang']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 ae73129339bf405658296dda5f4e3ed9c6af3cb3c9ad7f0a04d70b79ea020017') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 15055c1488691cd77ac3988e12974c619e22631e9c6c2e3e341c246f87997b0e') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     # 45Q: runs 61/62 got no macOS 26 ARM host. Keep the handoff on ARM64.
     runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-15' || 'macos-26-intel' }}
     timeout-minutes: 240
@@ -129,6 +129,35 @@ jobs:
         id: compile
         run: |
           set -euo pipefail
+          # Xcode 26.3 rejects one optional warning switch hardcoded by build-arm-driver.py.
+          # Only the disposable pinned checkout is adjusted; keep -Werror and all other flags.
+          python3 - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          from subprocess import run
+          driver = Path('UniXNU/scripts/build-arm-driver.py')
+          src = driver.read_bytes()
+          flag = '-Wno-unnecessary-virtual-specifier'
+          item = ("'" + flag + "', ").encode()
+          if (driver.is_symlink() or sha256(src).hexdigest() != 'bf3cbcf7de988a611f43994f2ef39805fa90ded9aebcb4f27e5348a301863fd5'
+                  or src.count(item) != 1):
+              raise SystemExit('unexpected UniXNU driver builder')
+          cmd = ['xcrun', '--sdk', 'iphoneos', 'clang++', '-target', 'arm64-apple-ios16.5',
+                 '-fsyntax-only', '-x', 'c++', '-Wall', '-Wextra', '-Werror', '-Wno-unused-parameter',
+                 '-Wno-c99-designator', '-Wno-reorder-init-list', '-Wno-deprecated-enum-enum-conversion']
+          run(cmd + ['-'], input=b'int x;\n', check=True)
+          trial = run(cmd + [flag, '-'], input=b'int x;\n', capture_output=True)
+          if trial.returncode:
+              err = trial.stderr.decode(errors='replace')
+              if "unknown warning option '" + flag + "'" not in err or err.count('error:') != 1:
+                  raise SystemExit('unexpected driver compiler diagnostic: ' + err[:240])
+              fixed = src.replace(item, b'', 1)
+              compile(fixed, str(driver), 'exec')
+              driver.write_bytes(fixed)
+              print('ArmDTPlatform/ArmCpu: removed only unsupported ' + flag + '; retained -Werror')
+          else:
+              print('ArmDTPlatform/ArmCpu: compiler accepts driver flags unchanged')
+          PY
           python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
       - name: Verify native Mach-O, sparse index, provider selection and digest
         id: verify_native
