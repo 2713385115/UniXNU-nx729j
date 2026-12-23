@@ -1,14 +1,14 @@
-name: NX729J 20F66 ADT observer 45O
+name: NX729J 20F66 45O sealed device diagnostic
 on:
   push:
-    branches: ['port/nx729j-20f66-adt-45o']
+    branches: ['port/nx729j-20f66-device-45o']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: startsWith(github.event.head_commit.message, '[build-20f66] ') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 e9b9c127dfe2fd9c607224ab9e60ce7f5fd4d30a60b47584ea3cb025b75bd427') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     # Runs 54 and 55 got no ARM host. Cross-compile diagnostics; keep handoff on ARM.
     runs-on: ${{ startsWith(github.event.head_commit.message, '[handoff-20f66] ') && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 240
