@@ -32,7 +32,7 @@ def command(record,src,out,tree):
         cmd.append(str(src/'IOBlockStorageDevice.cpp') if a==record['file'] else a)
     cmd+=['-I',str(tree/'.cache/xnu-work/osfmk'),'-g','-o',str(out/'ref.o')]
     return cmd
-def parse(obj):
+def parse(obj,diag=None):
     magic,cpu,sub,kind,count=struct.unpack_from('<5I',obj)
     need((magic,cpu,sub,kind)==(0xfeedfacf,0x100000c,0,1),'not ordinary ARM64 object')
     p=32;sections=[];version=None;sym=None
@@ -50,16 +50,43 @@ def parse(obj):
     so,n,st,length=sym;symbols=[]
     for i in range(n):
         ix,k,sec,desc,v=struct.unpack_from('<IBBHQ',obj,so+16*i)
-        symbols.append((obj[st+ix:obj.index(b'\0',st+ix,st+length)].decode(),v,sec))
-    [(v,sec)]=[(v,sec) for name,v,sec in symbols if name=='__ZTV20IOBlockStorageDevice']
+        symbols.append((obj[st+ix:obj.index(b'\0',st+ix,st+length)].decode(),v,sec,k))
+    [(v,sec)]=[(v,sec) for name,v,sec,k in symbols if name=='__ZTV20IOBlockStorageDevice']
     need(sec>0,'missing vtable section')
     start,size,ro,num=sections[sec-1];slots={}
+    need(start<=v and v+16<=start+size and ro+8*num<=len(obj),'vtable bounds')
+    raw_end=min([addr for _,addr,s,k in symbols if s==sec and addr>v]+[start+size])
+    end=min([addr for _,addr,s,k in symbols if s==sec and addr>v and k&0xee==14]+[start+size])
+    first=v+16
+    need(0<=end-first<=8*65536,'invalid table span')
+    seen={};dups=[]
     for j in range(num):
         a,w=struct.unpack_from('<II',obj,ro+8*j)
-        if (w>>27)&1 and w>>28==0 and (w>>25)&3==3:
-            slots[start+a]=symbols[w&0xffffff][0]
-    end=min([addr for _,addr,s in symbols if s==sec and addr>v]+[start+size])
-    return [slots[a] for a in range(v+16,end,8) if a in slots] if all(a in slots for a in range(v+16,end,8)) else []
+        site=start+a
+        if not first<=site<end:continue
+        seen.setdefault(site,[]).append(w>>24)
+        if site in slots:dups.append((site-first)//8)
+        if w>>24==14:
+            need((w&0xffffff)<len(symbols),'relocation index')
+            slots[site]=symbols[w&0xffffff][0]
+    span=(end-first)//8
+    missing=[i for i in range(span) if first+8*i not in slots]
+    prefix=missing[0] if missing else span
+    unsupported=[i for i in missing if first+8*i in seen]
+    duplicate=sum(len(a)>1 for a in seen.values())
+    info=dict(section=sec,table_offset=v-start,first_offset=first-start,legacy_end=raw_end-start,
+              symbol_end=end-start,span=span,trailing_bytes=(end-first)%8,contiguous=prefix,
+              decoded=span-len(missing),missing_count=len(missing),missing_first=missing[:24],
+              unsupported_count=len(unsupported),unsupported_first=unsupported[:24],
+              duplicate_sites=duplicate,unaligned=sum((addr-first)%8!=0 for addr in seen),
+              expected=190,pure_virtual=sum(n=='___cxa_pure_virtual' for n in slots.values()))
+    if diag is not None:
+        diag.write_text(json.dumps(info))
+        print('ABI layout:',json.dumps(info),flush=True)
+    need(raw_end==end,'ambiguous symbol boundary')
+    need(span==190 and (end-first)%8==0,'slot span: '+str(span))
+    need(not missing and not duplicate and not info['unaligned'],'incomplete relocation map')
+    return [slots[first+8*i] for i in range(span)]
 def main(tree,src,out):
     need(platform.system()=='Darwin','macOS build required')
     need(run('git','-C',src,'rev-parse','HEAD')=='e45fbe30a7879e0b16e26dddb78538f1b00e0bff','storage pin')
@@ -78,7 +105,7 @@ def main(tree,src,out):
     need(Path(cmd[0]).name in ('clang','clang++','clang-17','clang-18','clang-19','clang-20','clang-21','clang-22'),'compiler')
     need(len([a for a in cmd if a.endswith('IOBlockStorageDevice.cpp')])==1,'source substitution')
     subprocess.run(cmd,check=True,cwd=record['directory'])
-    obj=out/'ref.o';methods=parse(obj.read_bytes());compare(methods)
+    obj=out/'ref.o';methods=parse(obj.read_bytes(),out/'layout.json');compare(methods)
     sizes={}
     for cls,expected in [('IOService',136),('IOBlockStorageDevice',144)]:
         dwarf=run('xcrun','dwarfdump','--name='+cls,'--show-children',obj)

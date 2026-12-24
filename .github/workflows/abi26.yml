@@ -1,12 +1,12 @@
 name: NX729J 20F66 storage ABI reference
 'on':
   push:
-    branches: ['port/nx729j-20f66-abi26-r1']
+    branches: ['port/nx729j-20f66-abi26-r2']
 permissions:
   contents: read
 jobs:
   reference:
-    if: github.repository == '2713385115/UniXNU-nx729j' && github.run_attempt == 1 && github.event.head_commit.message == '[abi26] reference only'
+    if: github.repository == '2713385115/UniXNU-nx729j' && github.run_attempt == 1 && github.event.head_commit.message == '[abi26-r2] reference only'
     runs-on: macos-26
     timeout-minutes: 120
     env:
