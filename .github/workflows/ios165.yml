@@ -1,14 +1,14 @@
 name: NX729J 20F66 45Q ADT diagnostic
 on:
   push:
-    branches: ['port/nx729j-20f66-adt-45q-arm26']
+    branches: ['port/nx729j-20f66-adt-45q-arm26-r1']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 51dbb0e92ccd788e31bfce093b598414ddaa3a23d280db5ec37985c8c1bd8124') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 c40d92955af7795d90aad30601997aef11398db2d9726ea5a8e38fc13ba9c862') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     # 45Q: use the ARM64 image and Xcode version from successful run 60.
     runs-on: macos-26
     timeout-minutes: 240
