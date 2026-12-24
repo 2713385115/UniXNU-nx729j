@@ -1,14 +1,14 @@
 name: NX729J 20F66 45R platform snapshot
 on:
   push:
-    branches: ['port/nx729j-20f66-45r-arm26-r7']
+    branches: ['port/nx729j-20f66-45r-arm26-r8']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 da4c0a14a81c9f8879f026152fce2d6419753cf8fc98ee45296a9c7803896716') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: startsWith(github.event.head_commit.message, '[handoff-20f66] stage3 f9da9444fa46b62f82525859f8d42dc668f527c1ae5a2cc8f315fdfd212a021a') && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     # 45R: use the ARM64 image and Xcode version from successful run 60.
     runs-on: macos-26
     timeout-minutes: 240
