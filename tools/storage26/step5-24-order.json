@@ -1,0 +1,116 @@
+{
+  "header_hash": "afe6609327355c84a70f764c55291d41931e47dedbfb49dc9a2b3601902cdd9c",
+  "assumption": "iOS, TARGET_OS_OSX=0, source order only",
+  "methods": [
+    {
+      "slot": 168,
+      "method": "doEjectMedia",
+      "pure": true
+    },
+    {
+      "slot": 169,
+      "method": "doFormatMedia",
+      "pure": true
+    },
+    {
+      "slot": 170,
+      "method": "doGetFormatCapacities",
+      "pure": true
+    },
+    {
+      "slot": 171,
+      "method": "doSynchronizeCache",
+      "pure": false
+    },
+    {
+      "slot": 172,
+      "method": "getVendorString",
+      "pure": true
+    },
+    {
+      "slot": 173,
+      "method": "getProductString",
+      "pure": true
+    },
+    {
+      "slot": 174,
+      "method": "getRevisionString",
+      "pure": true
+    },
+    {
+      "slot": 175,
+      "method": "getAdditionalDeviceInfoString",
+      "pure": true
+    },
+    {
+      "slot": 176,
+      "method": "reportBlockSize",
+      "pure": true
+    },
+    {
+      "slot": 177,
+      "method": "reportEjectability",
+      "pure": true
+    },
+    {
+      "slot": 178,
+      "method": "reportMaxValidBlock",
+      "pure": true
+    },
+    {
+      "slot": 179,
+      "method": "reportMediaState",
+      "pure": true
+    },
+    {
+      "slot": 180,
+      "method": "reportRemovability",
+      "pure": true
+    },
+    {
+      "slot": 181,
+      "method": "reportWriteProtection",
+      "pure": true
+    },
+    {
+      "slot": 182,
+      "method": "getWriteCacheState",
+      "pure": false
+    },
+    {
+      "slot": 183,
+      "method": "setWriteCacheState",
+      "pure": false
+    },
+    {
+      "slot": 184,
+      "method": "doAsyncReadWrite",
+      "pure": true
+    },
+    {
+      "slot": 185,
+      "method": "requestIdle",
+      "pure": false
+    },
+    {
+      "slot": 186,
+      "method": "doUnmap",
+      "pure": false
+    },
+    {
+      "slot": 187,
+      "method": "doSetPriority",
+      "pure": false
+    },
+    {
+      "slot": 188,
+      "method": "doSynchronize",
+      "pure": false
+    },
+    {
+      "slot": 189,
+      "method": "doGetProvisionStatus",
+      "pure": false
+    }
+  ]
+}

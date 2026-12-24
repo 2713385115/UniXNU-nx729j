@@ -1,0 +1,34 @@
+{
+  "kernel": "f2b3535125057b8daada8b5759ee51117a8eca7c9cb2db954568390d3b0e440c",
+  "parentSlots": 168,
+  "identical": 162,
+  "overrides": [
+    0,
+    1,
+    7,
+    21,
+    33,
+    44
+  ],
+  "found": [
+    {
+      "type": "IOService",
+      "size": 136,
+      "label": "IOService",
+      "directMetaCall": true
+    },
+    {
+      "type": "IOService",
+      "size": 136,
+      "label": "IOService",
+      "directMetaCall": true
+    },
+    {
+      "type": "IOBlockStorageDevice",
+      "size": 144,
+      "label": "IOBlockStorageDevice",
+      "parentIsIOService": true
+    }
+  ],
+  "compiled": false
+}

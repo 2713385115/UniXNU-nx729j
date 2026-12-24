@@ -1,0 +1,182 @@
+name: NX729J 20F66 storage ABI reference
+'on':
+  push:
+    branches: ['port/nx729j-20f66-abi26-r1']
+permissions:
+  contents: read
+jobs:
+  reference:
+    if: github.repository == '2713385115/UniXNU-nx729j' && github.run_attempt == 1 && github.event.head_commit.message == '[abi26] reference only'
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_UPGRADE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: device
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: UniXNU/UniXNU
+          ref: 733ec93c4b6e41e9b08eef71c7062a9f4758418f
+          path: UniXNU
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: Xcode 26 and build tools
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          sw_vers -productVersion
+          export DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
+          test -d "$DEVELOPER_DIR"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcodebuild -version | grep -Fx 'Xcode 26.6'
+          xcrun --sdk iphoneos --show-sdk-version | grep -Fx '26.5'
+          xcrun --sdk iphoneos --find mig
+      - name: Check and install missing build dependencies
+        run: |
+          set -euo pipefail
+          missing=()
+          for formula in dtc cmake ninja bison pkgconf zstd openssl@3; do
+            if [[ -z "$(brew list --versions "$formula" 2>/dev/null)" ]]; then
+              missing+=("$formula")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            brew install "${missing[@]}"
+          fi
+          cmake --version
+          dtc --version
+          ninja --version
+          "$(brew --prefix bison)/bin/bison" --version
+          "$(brew --prefix openssl@3)/bin/openssl" version
+          if ! command -v unifdef >/dev/null; then
+            brew install unifdef
+            echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
+          fi
+          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+      - name: Install Python build dependencies
+        run: |
+          set -euo pipefail
+          python3 -m pip install 'kconfiglib==14.1.0' tomli-w zstandard
+      - name: Stage isolated iPhone X profile
+        run: |
+          set -euo pipefail
+          python3 UniXNU/scripts/porting-record.py check --device device
+          for path in drivers/ArmCpu drivers/ArmDTPlatform drivers/DarwinBoot drivers/SoftwareAES kits/XnuPrelink; do
+            git -C UniXNU config --add submodule.active "$path"
+          done
+          git -C UniXNU submodule update --init --recursive
+          python3 device/targets/ios-16.5-20F66/cloud.py stage --unixnu UniXNU --board probe
+          python3 UniXNU/unixnu defconfig nx729j_defconfig -D probe --os ios-16.5-20F66
+          python3 device/targets/ios-16.5-20F66/cloud.py check --unixnu UniXNU --board probe
+      - name: Verify Apple 20F66 kernelcache and manifest
+        timeout-minutes: 12
+        run: python3 device/targets/ios-16.5-20F66/cloud.py cache --unixnu UniXNU --board probe
+      - name: Build pinned IIG for original four-field IORPC
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          tool="$PWD/device/targets/ios-16.5-20F66/iig8796.py"
+          python3 "$tool" build UniXNU "$RUNNER_TEMP/nx729j-iig"
+          echo "IIG=$RUNNER_TEMP/nx729j-iig/iig" >> "$GITHUB_ENV"
+          echo "NX729J_IIG_SCRIPT=$tool" >> "$GITHUB_ENV"
+          echo "NX729J_IIG_RESOURCE=$(xcrun --sdk iphoneos clang -print-resource-dir)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: xiaoleGun/QcomXnuUsbDebug
+          ref: e2e2b7c7c7499fa5ff504f6624f745eb54244d2a
+          path: usb-source
+          persist-credentials: false
+      - name: Stage pinned SM8550 CDC logging (no worker, no control, no reset)
+        run: |
+          set -euo pipefail
+          if ! brew list --versions llvm@22 >/dev/null; then brew install llvm@22; fi
+          llvm="$(brew --prefix llvm@22)/bin"
+          test -x "$llvm/llvm-ar" && test -x "$llvm/llvm-nm"
+          mod="$PWD/usb-log-only"
+          out="$RUNNER_TEMP/tmp/nx729j-usb-archive"
+          python3 device/targets/ios-16.5-20F66/build-nx-usblog.py stage usb-source "$mod"
+          {
+            echo "NX_USB_MODULE=$mod"
+            echo "NX_USB_LLVM=$llvm"
+            echo "NX_USB_ARCHIVES=$out"
+            echo "XNU_EXTRA_CFLAGS=-Wno-reserved-identifier -Wno-pre-c11-compat -Wno-missing-designated-field-initializers -Wno-suggest-override -Wno-unnecessary-virtual-specifier -Wno-suggest-destructor-override -Wno-ms-bitfield-padding -DXNU_QCOM_USB_DEBUG=1 -I$mod/include"
+            echo "XNU_EXTRA_LD_ARCHIVES=-Wl,-force_load,$out/libQcomXnuUsbDebug.a"
+          } >> "$GITHUB_ENV"
+      - name: Compile native XNU 8796.121.2 for arm64
+        id: compile
+        run: |
+          set -euo pipefail
+          # Xcode 26.3 rejects one optional warning switch hardcoded by build-arm-driver.py.
+          # Only the disposable pinned checkout is adjusted; keep -Werror and all other flags.
+          python3 - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          from subprocess import run
+          driver = Path('UniXNU/scripts/build-arm-driver.py')
+          src = driver.read_bytes()
+          flag = '-Wno-unnecessary-virtual-specifier'
+          item = ("'" + flag + "', ").encode()
+          if (driver.is_symlink() or sha256(src).hexdigest() != 'bf3cbcf7de988a611f43994f2ef39805fa90ded9aebcb4f27e5348a301863fd5'
+                  or src.count(item) != 1):
+              raise SystemExit('unexpected UniXNU driver builder')
+          cmd = ['xcrun', '--sdk', 'iphoneos', 'clang++', '-target', 'arm64-apple-ios16.5',
+                 '-fsyntax-only', '-x', 'c++', '-Wall', '-Wextra', '-Werror', '-Wno-unused-parameter',
+                 '-Wno-c99-designator', '-Wno-reorder-init-list', '-Wno-deprecated-enum-enum-conversion']
+          run(cmd + ['-'], input=b'int x;\n', check=True)
+          trial = run(cmd + [flag, '-'], input=b'int x;\n', capture_output=True)
+          if trial.returncode:
+              err = trial.stderr.decode(errors='replace')
+              if "unknown warning option '" + flag + "'" not in err or err.count('error:') != 1:
+                  raise SystemExit('unexpected driver compiler diagnostic: ' + err[:240])
+              fixed = src.replace(item, b'', 1)
+              compile(fixed, str(driver), 'exec')
+              driver.write_bytes(fixed)
+              print('ArmDTPlatform/ArmCpu: removed only unsupported ' + flag + '; retained -Werror')
+          else:
+              print('ArmDTPlatform/ArmCpu: compiler accepts driver flags unchanged')
+          PY
+          python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
+      - name: Verify native Mach-O, sparse index, provider selection and digest
+        id: verify_native
+        run: |
+          set -euo pipefail
+          python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check run 78 baseline inputs
+        run: python3 device/tools/storage26/step5-25-test.py
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: apple-oss-distributions/IOStorageFamily
+          ref: e45fbe30a7879e0b16e26dddb78538f1b00e0bff
+          path: storage-src
+          persist-credentials: false
+      - name: Compile separate storage reference and verify slots and DWARF
+        run: |
+          set -euo pipefail
+          tree="$PWD/UniXNU/out/nx729j/ios-16.5-20F66/nx729j/tree"
+          export ABI_OUT="$RUNNER_TEMP/abi26"
+          python3 device/tools/storage26/step5-25.py "$tree" "$PWD/storage-src" "$ABI_OUT"
+      - name: Record only non-sensitive evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 device/tools/storage26/summary.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Save report only
+        if: always() && hashFiles('abi26-report.json') != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: storage26-report
+          path: abi26-report.json
+          retention-days: 7
+          if-no-files-found: error
