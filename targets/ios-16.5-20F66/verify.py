@@ -618,7 +618,7 @@ def check_patches(u,x):
         need(apply(INSET_PATCH, False) and console.read_bytes() == adjusted, '45P reapply')
         group.append(INSET_PATCH.stem)
         snap = SNAPSHOT_PATCH.read_bytes().replace(b'\r\n',b'\n')
-        need(hashlib.sha256(snap).hexdigest() == '47fc89d1db6319480517f5c4c25129f06d8ba9f3e8f99e7cba4a5411a077f2f6','45R patch drift')
+        need(hashlib.sha256(snap).hexdigest() == '0105223ffae7e1cc32fe212c90a0e7b6c10aabf1d1420e0066db6863ddfec914','45R patch drift')
         debug = root/'osfmk/kern/debug.c'
         prior = debug.read_bytes().replace(b'\r\n',b'\n')
         need(apply(SNAPSHOT_PATCH,True) and apply(SNAPSHOT_PATCH,False),'45R apply')

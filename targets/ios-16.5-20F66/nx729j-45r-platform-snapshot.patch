@@ -36,7 +36,7 @@
 +nx45r_emit(unsigned int stop)
 +{
 +	static const char prefix[] __attribute__((used)) = "                    NX729J 45R CND  MAC=";
-+	static const char tail[] = "  PANIC=";
++	static const char tail[] __attribute__((used)) = "  PANIC=";
 +	for (unsigned int i = 0; i < sizeof(prefix) - 1; ++i) {
 +		consdebug_putc(prefix[i]);
 +	}
