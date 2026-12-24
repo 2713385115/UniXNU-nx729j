@@ -1,0 +1,80 @@
+--- a/osfmk/kern/debug.c
++++ b/osfmk/kern/debug.c
+@@ -1066,6 +1066,51 @@
+ extern void nx729j_usb_panic(const char *, va_list *);
+ #endif
+ /* NX729J 45K: one-CPU, best-effort, bounded diagnostics only. */
++/* NX729J 45R: passive platform snapshots; no device I/O or registry traversal. */
++extern volatile uint32_t armdt_platform_configured;
++extern volatile uint32_t armdt_platform_nvram_proxy;
++extern volatile uint32_t armdt_platform_device_count;
++
++static unsigned int nx45r_mac;
++
++static unsigned int
++nx45r_read(void)
++{
++	const unsigned int cfg = armdt_platform_configured;
++	const unsigned int nv = armdt_platform_nvram_proxy;
++	const unsigned int dev = armdt_platform_device_count;
++	/* Valid bit distinguishes an observed zero from a missing checkpoint. */
++	return 0x100u | (cfg ? 0x40u : 0u) | (nv ? 0x20u : 0u) |
++	       (dev > 9u ? 10u : dev);
++}
++
++static void
++nx45r_put(unsigned int sample)
++{
++	const unsigned int dev = sample & 15u;
++	const int valid = (sample & 0x100u) != 0;
++	consdebug_putc(valid ? ((sample & 0x40u) ? '1' : '0') : '-');
++	consdebug_putc(valid ? ((sample & 0x20u) ? '1' : '0') : '-');
++	consdebug_putc(valid ? (dev < 10u ? (char)('0' + dev) : '+') : '-');
++}
++
++static void
++nx45r_emit(unsigned int stop)
++{
++	static const char prefix[] __attribute__((used)) = "                    NX729J 45R CND  MAC=";
++	static const char tail[] = "  PANIC=";
++	for (unsigned int i = 0; i < sizeof(prefix) - 1; ++i) {
++		consdebug_putc(prefix[i]);
++	}
++	nx45r_put(__atomic_load_n(&nx45r_mac, __ATOMIC_RELAXED));
++	for (unsigned int i = 0; i < sizeof(tail) - 1; ++i) {
++		consdebug_putc(tail[i]);
++	}
++	nx45r_put(stop);
++	consdebug_putc('\n');
++}
++
++
+ static unsigned long long nx45k_history;
+ static unsigned int nx45k_phase;
+ static unsigned int nx45k_printed;
+@@ -1073,6 +1118,9 @@
+ void
+ nx729j_45k_note(unsigned int event)
+ {
++	if (event == 'M') {
++		__atomic_store_n(&nx45r_mac, nx45r_read(), __ATOMIC_RELAXED);
++	}
+ 	if (event == 'S' || event == 'M' || event == 'm' || event == 'B') {
+ 		__atomic_store_n(&nx45k_phase, event, __ATOMIC_RELAXED);
+ 	}
+@@ -1086,6 +1134,7 @@
+ 	if (__atomic_exchange_n(&nx45k_printed, 1u, __ATOMIC_RELAXED)) {
+ 		return;
+ 	}
++	const unsigned int nx45r_stop = nx45r_read();
+ 	const unsigned long long history = __atomic_load_n(&nx45k_history, __ATOMIC_RELAXED);
+ 	const unsigned int phase = __atomic_load_n(&nx45k_phase, __ATOMIC_RELAXED);
+ 	static const char label[] __attribute__((used)) = "\n    NX729J 45K PHASE=";
+@@ -1102,6 +1151,7 @@
+ 		consdebug_putc(c >= 33 && c <= 126 ? (char)c : '.');
+ 	}
+ 	consdebug_putc('\n');
++	nx45r_emit(nx45r_stop);
+ }
+ /* end NX729J 45K */
+ 

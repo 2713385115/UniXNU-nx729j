@@ -145,6 +145,7 @@ def check_output(u):
         need(b'NX729J 45I REG supplied=%d ready=%d rc='+rc+b'\n' in raw, 'missing 45I registration log')
     need(b'NX729J 45J REG %c calls=%u ready=%d set=%d same=%d\n' in raw, 'missing 45J lifetime marker')
     need(b'NX729J 45K PHASE=' in raw and b'NX729J 45K SCREEN ACTIVE' in raw, 'missing 45K screen markers')
+    need(b'NX729J 45R CND  MAC=' in raw and b'  PANIC=' in raw, 'missing 45R snapshot markers')
     need(b'NX729J 45O DT n=%d q=%d p=%d len=%u eq=%d\n' in raw, 'missing 45O observer')
     print('::notice::NX729J 45O ADT observer + 45K screen + 45J lifetime + 45I registration + 45H order + 45G USB markers; hardware unverified')
     print('Native XNU only:',len(raw),'bytes; SHA-256:',digest)

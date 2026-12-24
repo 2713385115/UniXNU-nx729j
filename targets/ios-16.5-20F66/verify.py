@@ -23,6 +23,7 @@ LIFETIME_PATCH = HERE/'nx729j-45j-reg-lifetime.patch'
 SCREEN_PATCH = HERE/'nx729j-45k-screen.patch'
 ADT_OBSERVER = HERE/'nx729j-45o-adt-observe.patch'
 INSET_PATCH = HERE/'nx729j-45p-console-inset.patch'
+SNAPSHOT_PATCH = HERE/'nx729j-45r-platform-snapshot.patch'
 LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH,FLAGS_PATCH,USB_PATCH)
 SPARSE = 'xnu-10063.141.1-sparse-index.patch'
 RECORD_RULE = 'makedefs/MakeInc.rule'
@@ -56,7 +57,7 @@ def stage_probe(root,probe):
     shutil.copyfile(HERE/'series',patchdir/'series')
     (root/'scripts').mkdir(exist_ok=True)
     shutil.copyfile(HERE/'build-nx-usblog.py',root/'scripts/build-nx-usblog.py')
-    for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH, LIFETIME_PATCH, SCREEN_PATCH, ADT_OBSERVER, INSET_PATCH):
+    for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH, LIFETIME_PATCH, SCREEN_PATCH, ADT_OBSERVER, INSET_PATCH, SNAPSHOT_PATCH):
         shutil.copyfile(patch,patchdir/patch.name)
     for key in SAMPLE:
         if key in REPLACED:
@@ -127,7 +128,7 @@ def resolve_board(u,soc):
             env=kernel.version_env({},ctx)
             kit=feeds.Module('kit','XnuPrelink',u/'kits/XnuPrelink')
             order=[p.stem for p in patches.plan(ctx,{('kit',kit.name):kit})]
-            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem,ORDER_PATCH.stem,REG_PATCH.stem,LIFETIME_PATCH.stem,SCREEN_PATCH.stem,ADT_OBSERVER.stem,INSET_PATCH.stem],'patches.plan order')
+            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem,ORDER_PATCH.stem,REG_PATCH.stem,LIFETIME_PATCH.stem,SCREEN_PATCH.stem,ADT_OBSERVER.stem,INSET_PATCH.stem,SNAPSHOT_PATCH.stem],'patches.plan order')
             sources,_=feeds.read_sources(ctx)
         need(ctx.board['board']['os_profile']==name and ctx.board['soc']['name']=='sm8550','profile selection')
         need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','OS identity')
@@ -616,6 +617,17 @@ def check_patches(u,x):
         need(console.read_bytes().replace(b'\r\n', b'\n') == prior45p, '45P rollback')
         need(apply(INSET_PATCH, False) and console.read_bytes() == adjusted, '45P reapply')
         group.append(INSET_PATCH.stem)
+        snap = SNAPSHOT_PATCH.read_bytes().replace(b'\r\n',b'\n')
+        need(hashlib.sha256(snap).hexdigest() == '47fc89d1db6319480517f5c4c25129f06d8ba9f3e8f99e7cba4a5411a077f2f6','45R patch drift')
+        debug = root/'osfmk/kern/debug.c'
+        prior = debug.read_bytes().replace(b'\r\n',b'\n')
+        need(apply(SNAPSHOT_PATCH,True) and apply(SNAPSHOT_PATCH,False),'45R apply')
+        post = debug.read_bytes().replace(b'\r\n',b'\n')
+        need(post.count(b'nx45r_emit(nx45r_stop);') == 1 and post.count(b'nx45k_emit();') == 2,'45R markers')
+        subprocess.run(['git','apply','--no-index','--reverse',str(SNAPSHOT_PATCH)],cwd=root,check=True)
+        need(debug.read_bytes().replace(b'\r\n',b'\n')==prior,'45R rollback')
+        need(apply(SNAPSHOT_PATCH,False) and debug.read_bytes().replace(b'\r\n',b'\n')==post,'45R reapply')
+        group.append(SNAPSHOT_PATCH.stem)
         provider=(root/'osfmk/prng/prng_random.c').read_text()
         need(provider.count('STARTUP(EARLY_BOOT, STARTUP_RANK_FIRST, source_corecrypto14_bootstrap);')==1
              and 'source_corecrypto14_status = corecrypto_kext_start(&info, NULL);' in provider
