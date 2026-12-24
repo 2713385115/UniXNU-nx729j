@@ -1,0 +1,36 @@
+name: NX729J GOP diagnostic
+'on':
+  push:
+    branches: ['port/nx729j-gop-533-r1']
+permissions:
+  contents: read
+jobs:
+  gop:
+    if: github.repository == '2713385115/UniXNU-nx729j' && github.run_attempt == 1 && github.event.head_commit.message == '[gop-533-r1] diagnostic only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/nxgop
+      - name: Cross compile with verified Zig 0.13.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --max-time 180 https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz -o zig.tar.xz
+          echo 'd45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea  zig.tar.xz' | sha256sum -c -
+          tar -xJf zig.tar.xz
+          ./zig-linux-x86_64-0.13.0/zig build-exe tools/nxgop/gop.zig -target aarch64-uefi-msvc -O ReleaseSmall -femit-bin=NXGOP.efi
+      - name: Verify EFI application
+        run: |
+          python3 tools/nxgop/verify.py NXGOP.efi
+          sha256sum NXGOP.efi > NXGOP.sha256
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: NX729J-GOP-ARM64
+          path: |
+            NXGOP.efi
+            NXGOP.sha256
+          retention-days: 7
+          if-no-files-found: error
