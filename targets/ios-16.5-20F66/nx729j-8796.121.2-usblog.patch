@@ -28,17 +28,17 @@
 +{
 +	static const char prefix[] = "\nNX729J PANIC: ";
 +	va_list copy;
-+	if (!nx_usb_live || !fmt || !args ||
++	if (!fmt || !args ||
 +	    __atomic_exchange_n(&nx_usb_reported, 1u, __ATOMIC_RELAXED)) {
 +		return;
 +	}
-+	(void)qcom_usb_debug_write(prefix, sizeof(prefix) - 1);
++	nxr4_panic(); (void)qcom_usb_debug_write(prefix, sizeof(prefix) - 1);
 +	va_copy(copy, *args);
 +	_doprnt_log(fmt, &copy, qcom_usb_debug_putc, 16);
 +	va_end(copy);
 +	qcom_usb_debug_putc('\n');
 +	/* No worker, filesystem, IRQ or reset dependency. Allow late Windows DTR. */
-+	(void)qcom_usb_debug_wait_drained(10000u);
++	if (!nx_usb_live) { return; } (void)qcom_usb_debug_wait_drained(10000u);
 +	qcom_usb_debug_panic_drain();
 +}
 +
@@ -303,7 +303,7 @@
  #include <sys/codesign.h>
  #include <sys/kdebug.h>
  #include <sys/random.h>
-@@ -707,6 +710,22 @@
+@@ -707,6 +710,35 @@
  	 * This will start displaying progress to the user, start as early as possible
  	 */
  	initialize_screen(NULL, kPEAcquireScreen);
@@ -311,7 +311,7 @@
 +	/* Print only after video acquisition. No MMIO reads or polling loop here. */
 +	{
 +		struct qcom_usb_debug_status nx = { .phase = 0xffffffffu };
-+		qcom_usb_debug_get_status(&nx);
++		{ unsigned int v[3]={0}; unsigned int rc=nxr4_status(v); printf("USB-R5 rc=%u sig=%08x start=%u size=%u\n",rc,v[0],v[1],v[2]); } qcom_usb_debug_get_status(&nx);
 +		if (nx.phase == 0xffffffffu) {
 +			printf("\nNX729J 45G USB snapshot unavailable\n");
 +		} else {
@@ -320,6 +320,19 @@
 +			printf("45G wait=%u seen=0x%x polls=%u io=%u domain=%u/%u restore=%u\n",
 +			    nx.nx_wait, nx.nx_seen, nx.poll_calls, nx.io_failed,
 +			    nx.domain_stage, nx.domain_result, nx.restore_result);
++			if (nx.observed_slot_plus1)
++				printf("USB-R2 conflict slot=%u smr=%x s2cr=%x\n",
++				    nx.observed_slot_plus1 - 1u, nx.observed_smr,
++				    nx.observed_s2cr);
++			printf("USB-R2 scan=%u/%u matches=%u refs=%u banks=%u\n",
++			    nx.nx_scanned, nx.nx_total, nx.nx_matches,
++			    nx.nx_refs, nx.nx_banks);
++			printf("USB-R3 valid=%u (bit0=pre bit1=post)\n", nx.nx_valid);
++			for (unsigned int i = 0; i < 2; i++) {
++				if (nx.nx_valid & (1u << i))
++					printf("R3 t%u slot4=%x/%x ctl=%x sts=%x\n", i,
++					    nx.nx_smr[i], nx.nx_s2cr[i], nx.nx_dctl[i], nx.nx_dsts[i]);
++			}
 +		}
 +	}
 +#endif
