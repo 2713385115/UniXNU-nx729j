@@ -1,7 +1,7 @@
-name: NX729J 20F66 45R platform snapshot
+name: NX729J 20F66 USB-R7 diagnostic
 on:
   push:
-    branches: ['port/nx729j-20f66-45r-arm26-r8']
+    branches: ['port/nx729j-usb-537-r7']
 
 permissions:
   contents: read
