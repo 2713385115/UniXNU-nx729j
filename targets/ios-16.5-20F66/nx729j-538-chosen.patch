@@ -1,6 +1,14 @@
 --- a/libkern/c++/OSKext.cpp
 +++ b/libkern/c++/OSKext.cpp
-@@ -8244,6 +8244,16 @@
+@@ -52,6 +52,7 @@
+ #include <sys/random.h>
+ #include <pexpert/pexpert.h>
+ #include <pexpert/device_tree.h>
++#include <pexpert/arm64/boot.h>
+ 
+ #include <sys/pgo.h>
+ 
+@@ -8244,6 +8245,46 @@
  	    memcmp(value, expected, sizeof(expected)) == 0;
  	printf("    NX729J 45O DT n=%d q=%d p=%d len=%u eq=%d\n",
  	    node_rc, queried ? 1 : 0, prop_rc, found ? length : 0U, match ? 1 : 0);
@@ -14,6 +22,52 @@
 +	printf("NX729J 538 ADT queried=%d policy_rc=%d policy_len=%u manifest_rc=%d manifest_len=%u\n",
 +	    queried ? 1 : 0, pr, (queried && pr == kSuccess && policy) ? policy_len : 0U,
 +	    mr, (queried && mr == kSuccess && manifest) ? manifest_len : 0U);
++	/* R5: diagnostic metadata only; no security decisions and no writes to the ADT. */
++	DTEntry map = NULL, mp = NULL;
++	const void *range = NULL, *only = NULL, *uid = NULL;
++	unsigned int size = 0, only_len = 0, uid_len = 0;
++	const int maprc = SecureDTLookupEntry(NULL, "/chosen/memory-map", &map);
++	const int tc = (maprc == kSuccess && map != NULL) ?
++	    SecureDTGetProperty(map, "TrustCache", &range, &size) : 0;
++	const int mprc = SecureDTLookupEntry(NULL, "/chosen/manifest-properties", &mp);
++	const int ar = queried ? SecureDTGetProperty(chosen, "amfi-only-platform-code", &only, &only_len) : 0;
++	const int ur = queried ? SecureDTGetProperty(chosen, "unique-chip-id", &uid, &uid_len) : 0;
++	uint64_t pair[2] = { 0, 0 };
++	const bool valid = tc == kSuccess && range != NULL && size == sizeof(pair);
++	if (valid) {
++		memcpy(pair, range, sizeof(pair));
++	}
++	const boot_args *ba = static_cast<const boot_args *>(PE_state.bootArgs);
++	const bool abi = ba != NULL && ba->Revision == 2 && ba->Version == 2;
++	const bool mem = abi && ba->memSize == 0x10000000ULL && ba->memSizeActual == ba->memSize;
++	const bool window = mem && ba->physBase <= (~(uint64_t)0 - ba->memSize) &&
++	    ba->topOfKernelData > ba->physBase && ba->topOfKernelData - ba->physBase <= ba->memSize;
++	const bool inside = valid && window && pair[1] != 0 && pair[0] >= ba->physBase &&
++	    pair[0] < ba->topOfKernelData && pair[1] <= ba->topOfKernelData - pair[0];
++	const bool mapped = inside && (pair[0] & 0x3fffULL) == 0;
++	const bool fits = mapped && pair[1] == 67740ULL;
++	printf("NX729J 538R5 TC map=%d rc=%d slot=%u abi=%d mem=%d range=%d bytes=%llu expected=%d\n",
++	    maprc, tc, tc == kSuccess ? size : 0U, abi ? 1 : 0, mem ? 1 : 0,
++	    mapped ? 1 : 0, (unsigned long long)pair[1], fits ? 1 : 0);
++	printf("NX729J 538R5 DT mp=%d only_rc=%d only_len=%u uid_rc=%d uid_len=%u\n",
++	    mprc, ar, (ar == kSuccess && only != NULL) ? only_len : 0U,
++	    ur, (ur == kSuccess && uid != NULL) ? uid_len : 0U);
  }
  
  
+--- a/libkern/img4/interface.c
++++ b/libkern/img4/interface.c
+@@ -15,4 +15,5 @@
+ 		panic("img4 interface already set");
+ 	}
+ 	img4if = i4;
++	printf("NX729J 538R5 REG img4 stored\n");
+ }
+--- a/libkern/amfi/amfi.c
++++ b/libkern/amfi/amfi.c
+@@ -11,4 +11,5 @@
+ 		panic("AppleMobileFileIntegrity interface already set");
+ 	}
+ 	amfi = mfi;
++	printf("NX729J 538R5 REG amfi stored\n");
+ }

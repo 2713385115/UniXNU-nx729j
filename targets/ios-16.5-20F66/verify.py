@@ -56,7 +56,7 @@ def stage_probe(root,probe):
     patchdir=target/'patches/xnu'
     patchdir.mkdir(parents=True)
     shutil.copyfile(HERE/'series',patchdir/'series')
-    need(hashlib.sha256(CHOSEN538.read_bytes().replace(b'\r\n',b'\n')).hexdigest() == '1ebac50313e93781dfda5b3db370c26a629dac067e287df0852357e23ffc2c5a','538 stage digest')
+    need(hashlib.sha256(CHOSEN538.read_bytes().replace(b'\r\n',b'\n')).hexdigest() == 'caa15d6e9a20f2b84d2dbf9c0f7b28a3f1eb264629c1655c94bf267265dd2a6f','538 stage digest')
     (root/'scripts').mkdir(exist_ok=True)
     shutil.copyfile(HERE/'build-nx-usblog.py',root/'scripts/build-nx-usblog.py')
     for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH, LIFETIME_PATCH, SCREEN_PATCH, ADT_OBSERVER, CHOSEN538, INSET_PATCH, SNAPSHOT_PATCH):
@@ -413,6 +413,7 @@ def check_patches(u,x):
     files.update(re.findall(r'^(?:--- a/|\+\+\+ b/)([^\s]+)',USB_PATCH.read_text(),re.M))
     kit=u/'kits/XnuPrelink'
     files.add('libkern/crypto/register_crypto.c')
+    files.update(('libkern/img4/interface.c','libkern/amfi/amfi.c'))
     files.add('osfmk/console/video_console.c')
     files.update(('osfmk/kern/startup.c','libsa/bootstrap.cpp','iokit/bsddev/IOKitBSDInit.cpp'))
     sparse=kit/'patches'/SPARSE
@@ -608,14 +609,22 @@ def check_patches(u,x):
         need(apply(ADT_OBSERVER, False) and tracefile.read_bytes() == observed, '45O reapply')
         group.append(ADT_OBSERVER.stem)
         chosen = CHOSEN538.read_bytes().replace(b'\r\n', b'\n')
-        need(hashlib.sha256(chosen).hexdigest() == '1ebac50313e93781dfda5b3db370c26a629dac067e287df0852357e23ffc2c5a', '538 probe digest')
+        need(hashlib.sha256(chosen).hexdigest() == 'caa15d6e9a20f2b84d2dbf9c0f7b28a3f1eb264629c1655c94bf267265dd2a6f', '538 probe digest')
         need(not any(line.startswith(b'-') and not line.startswith(b'--- a/') for line in chosen.splitlines()),'538 additive')
+        r5_paths = [tracefile, root/'libkern/img4/interface.c', root/'libkern/amfi/amfi.c']
+        r5_prior = [p.read_bytes() for p in r5_paths]
         need(apply(CHOSEN538, True) and apply(CHOSEN538, False),'538 apply')
+        r5_after = [p.read_bytes() for p in r5_paths]
+        need(r5_after[0].count(b'NX729J 538R5 TC ') == r5_after[0].count(b'NX729J 538R5 DT ') == 1 and
+             r5_after[1].count(b'NX729J 538R5 REG img4 stored') == 1 and
+             r5_after[2].count(b'NX729J 538R5 REG amfi stored') == 1, 'R5 observer sites')
         post538 = tracefile.read_bytes()
         need(post538.count(b'NX729J 538 ADT ') == 1 and post538.count(b'NX729J 45O DT ') == 1,'538 markers')
         subprocess.run(['git','apply','--no-index','--reverse',str(CHOSEN538)],cwd=root,check=True)
         need(tracefile.read_bytes() == observed,'538 rollback')
+        need([p.read_bytes() for p in r5_paths] == r5_prior, 'R5 rollback')
         need(apply(CHOSEN538, False) and tracefile.read_bytes() == post538,'538 reapply')
+        need([p.read_bytes() for p in r5_paths] == r5_after, 'R5 reapply')
         group.append(CHOSEN538.stem)
         inset = INSET_PATCH.read_bytes().replace(b'\r\n', b'\n')
         need(hashlib.sha256(inset).hexdigest() == '69370efe65c18133833d055c60d40c1ebe8cd9510581c03999bd7d4596574fee', '45P console digest')

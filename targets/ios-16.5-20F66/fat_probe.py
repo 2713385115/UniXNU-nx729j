@@ -11,6 +11,15 @@ from verify import need, read_apple, check_image4_method
 ARGS = ['-v', 'serial=0', 'cpus=1', 'qcom-usb-debug=1']
 MIB = 64
 
+# D221AP Erase / 20F66: unmodified StaticTrustCache then Cryptex1,SystemTrustCache.
+# Independent serialized bundle pin, not an Image4 policy or authorization.
+TRUST_BUNDLE_SHA256 = 'd29198a360894248df37b1aab9c470596903048c7333c732e7d7a7f251dbbd5c'
+
+
+def check_trust_bundle(data):
+    need(hashlib.sha256(data).hexdigest() == TRUST_BUNDLE_SHA256,
+         '20F66 trust bundle differs from the reviewed D221AP inputs')
+
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -32,6 +41,7 @@ def validate(files, record, kernel, tree, trust):
          record['trust_cache_sha256'] == sha(trust), 'FAT trust bundle')
     need(record['data_ramdisk_sha256'] is None and record['gpu_addon_sha256'] is None and
          not any(record[k] for k in ['skip_setup', 'panic_screen', 'hardware_tested']), 'FAT extras')
+    check_trust_bundle(files['Payloads/kernel.macho.trustcache'])
     adt = files['Payloads/kernel.macho.adt']
     need(sha(adt) == record['adt_sha256'], 'FAT ADT digest')
     expected, actual = read_apple(tree), read_apple(adt)
@@ -44,12 +54,13 @@ def validate(files, record, kernel, tree, trust):
 
 def build(ctx, tmp, kernel, tree, trust):
     from unixnu import payload
+    check_trust_bundle(trust)
     # Only the in-memory, isolated 20F66 context. Keep all upstream checks.
     need(ctx.board['board']['os_profile'] == 'ios-16.5-20F66' and
          ctx.board['payload'] == {'adt': {'chip_id': '207'}}, 'unexpected payload defaults')
     ctx.board['payload'].update(size_mib=MIB, volume='NX729JTEST', loader='firmware',
                                 title='NX729J 20F66 host test', kernel_args=ARGS,
-                                trust_cache_sha256=[sha(trust)])
+                                trust_cache_sha256=[TRUST_BUNDLE_SHA256])
     ctx.args.unique_chip_id = '1'
     ctx.args.trust_cache = str(tmp/'original.trustcache')
     need(Path(ctx.args.trust_cache).read_bytes() == trust, 'trust input')

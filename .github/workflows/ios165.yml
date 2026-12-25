@@ -1,7 +1,7 @@
-name: NX729J 20F66 5-38-R4 XNU 8796 boot args with R11 USB
+name: NX729J 20F66 5-38-R5 XNU 8796 handoff observation
 on:
   push:
-    branches: ['port/nx729j-538-r4']
+    branches: ['port/nx729j-538-r5']
 
 permissions:
   contents: read

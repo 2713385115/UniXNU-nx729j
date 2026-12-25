@@ -27,7 +27,7 @@ def literal(s,name):
     return ast.literal_eval(node)
 def preflight(target):
     stage=read(target/'stage3.py','1cbc37d9c06e27d5994048fd8f9bfe017071036478a9aac64619b447f8fa0dc3')
-    fat=read(target/'fat_probe.py','4e3b80e5258ac9a9d7d7f407d40672a63369c92bfe544bf47d99b536f70f957d')
+    fat=read(target/'fat_probe.py','1a2dd77f4888f5bc199bfe303837ed59e9dc3dd635447a6e9eb07575eff4d1ee')
     e,=[x for x in tomllib.loads(literal(stage,'CONFIG').decode())['entry'] if x['type']=='xnu']
     line=command(e['args'])
     need(line==' '.join(literal(fat,'ARGS'))=='-v serial=0 cpus=1 qcom-usb-debug=1','20F66 menu')

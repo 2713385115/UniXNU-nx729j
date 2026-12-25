@@ -41,6 +41,8 @@ def bundle(u, tmp, modules):
     data = out.read_bytes()
     need(data == struct.pack('<III', 2, 12, 12+len(bodies[0])) + b''.join(bodies),
          'original trust cache changed')
+    from fat_probe import check_trust_bundle
+    check_trust_bundle(data)
     return data
 
 
