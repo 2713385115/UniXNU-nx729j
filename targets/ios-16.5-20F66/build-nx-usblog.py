@@ -51,6 +51,24 @@ def stage(repo, dest):
     digest=hashlib.sha256(json.dumps(hashes,sort_keys=True).encode()).hexdigest()
     if digest != '1963ba799360fa8c35f926ce27a6f485d92ad6ba1b77446110558c095fa89855':
         raise ValueError('unexpected staged USB files')
+    path = dest / 'include/QcomXnuUsbDebug.h'
+    patched = change(path.read_text(), '    uint64_t dma_pa, counter_frequency, cache_line, dropped;\n    uint32_t domain_result, domain_stage, domain_bank, domain_slot, domain_asid;\n', '    uint64_t dma_pa, counter_frequency, cache_line, dropped;\n    uint32_t observed_slot_plus1, observed_smr, observed_s2cr;\n    uint32_t domain_result, domain_stage, domain_bank, domain_slot, domain_asid;\n').encode()
+    path.write_bytes(patched)
+    hashes['include/QcomXnuUsbDebug.h'] = hashlib.sha256(patched).hexdigest()
+    path = dest / 'kernel/QcomXnuUsbDebug.c'
+    patched = change(path.read_text(), '    native.status.domain_slot = native.lease.index;\n    native.status.domain_asid = native.lease.asid;\n', '    native.status.domain_slot = native.lease.index;\n    native.status.observed_slot_plus1 = native.lease.observed_slot_plus1;\n    native.status.observed_smr = native.lease.observed_smr;\n    native.status.observed_s2cr = native.lease.observed_s2cr;\n    native.status.domain_asid = native.lease.asid;\n').encode()
+    path.write_bytes(patched)
+    hashes['kernel/QcomXnuUsbDebug.c'] = hashlib.sha256(patched).hexdigest()
+    path = dest / 'soc/QcomUsbDmaDomain.c'
+    patched = change(path.read_text(), '    if((QUSB_STREAM_ID&~mask)!=(id&~mask))continue;\n    matches++;\n', '    if((QUSB_STREAM_ID&~mask)!=(id&~mask))continue;\n    if (!installed) {\n      l->observed_slot_plus1=i+1U; l->observed_smr=smr; l->observed_s2cr=s2cr;\n    }\n    matches++;\n').encode()
+    path.write_bytes(patched)
+    hashes['soc/QcomUsbDmaDomain.c'] = hashlib.sha256(patched).hexdigest()
+    path = dest / 'soc/QcomUsbDmaDomain.h'
+    patched = change(path.read_text(), '  QUSB_U32 magic, active, phase, operation;\n  QUSB_U32 index, cb, asid, extended_stream_ids, stream_count, bank_count;\n', '  QUSB_U32 magic, active, phase, operation;\n  QUSB_U32 observed_slot_plus1, observed_smr, observed_s2cr;\n  QUSB_U32 index, cb, asid, extended_stream_ids, stream_count, bank_count;\n').encode()
+    path.write_bytes(patched)
+    hashes['soc/QcomUsbDmaDomain.h'] = hashlib.sha256(patched).hexdigest()
+    digest=hashlib.sha256(json.dumps(hashes,sort_keys=True).encode()).hexdigest()
+    if digest != '492963672a8636374dcfe82dc5b8dc00bc38cb46265cab150986393d09883e98': raise ValueError('USB-R1 overlay mismatch')
     print('TX-only overlay',REV,digest)
 
 def build():
