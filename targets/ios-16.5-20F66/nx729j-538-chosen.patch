@@ -1,0 +1,19 @@
+--- a/libkern/c++/OSKext.cpp
++++ b/libkern/c++/OSKext.cpp
+@@ -8244,6 +8244,16 @@
+ 	    memcmp(value, expected, sizeof(expected)) == 0;
+ 	printf("    NX729J 45O DT n=%d q=%d p=%d len=%u eq=%d\n",
+ 	    node_rc, queried ? 1 : 0, prop_rc, found ? length : 0U, match ? 1 : 0);
++	/* 5-38: report lookup results and sizes only. No value access or fallback. */
++	const void *policy = NULL, *manifest = NULL;
++	unsigned int policy_len = 0, manifest_len = 0;
++	const int pr = queried ? SecureDTGetProperty(chosen,
++	    "mix-n-match-prevention-status", &policy, &policy_len) : 0;
++	const int mr = queried ? SecureDTGetProperty(chosen,
++	    "boot-manifest-hash", &manifest, &manifest_len) : 0;
++	printf("NX729J 538 ADT queried=%d policy_rc=%d policy_len=%u manifest_rc=%d manifest_len=%u\n",
++	    queried ? 1 : 0, pr, (queried && pr == kSuccess && policy) ? policy_len : 0U,
++	    mr, (queried && mr == kSuccess && manifest) ? manifest_len : 0U);
+ }
+ 
+ 

@@ -1,7 +1,7 @@
-name: NX729J 20F66 USB-R11 XNU owns USB data plane
+name: NX729J 20F66 5-38-R1 chosen observer with R11 USB
 on:
   push:
-    branches: ['port/nx729j-usb-537-r11']
+    branches: ['port/nx729j-538-r1']
 
 permissions:
   contents: read

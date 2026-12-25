@@ -22,6 +22,7 @@ REG_PATCH = HERE/'nx729j-45i-reg-status.patch'
 LIFETIME_PATCH = HERE/'nx729j-45j-reg-lifetime.patch'
 SCREEN_PATCH = HERE/'nx729j-45k-screen.patch'
 ADT_OBSERVER = HERE/'nx729j-45o-adt-observe.patch'
+CHOSEN538 = HERE/'nx729j-538-chosen.patch'
 INSET_PATCH = HERE/'nx729j-45p-console-inset.patch'
 SNAPSHOT_PATCH = HERE/'nx729j-45r-platform-snapshot.patch'
 LOCAL_PATCHES = (CLANG_PATCH,UIO_PATCH,KPC_PATCH,RECORD_PATCH,JIT_PATCH,FLAGS_PATCH,USB_PATCH)
@@ -55,9 +56,10 @@ def stage_probe(root,probe):
     patchdir=target/'patches/xnu'
     patchdir.mkdir(parents=True)
     shutil.copyfile(HERE/'series',patchdir/'series')
+    need(hashlib.sha256(CHOSEN538.read_bytes().replace(b'\r\n',b'\n')).hexdigest() == '1ebac50313e93781dfda5b3db370c26a629dac067e287df0852357e23ffc2c5a','538 stage digest')
     (root/'scripts').mkdir(exist_ok=True)
     shutil.copyfile(HERE/'build-nx-usblog.py',root/'scripts/build-nx-usblog.py')
-    for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH, LIFETIME_PATCH, SCREEN_PATCH, ADT_OBSERVER, INSET_PATCH, SNAPSHOT_PATCH):
+    for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH, LIFETIME_PATCH, SCREEN_PATCH, ADT_OBSERVER, CHOSEN538, INSET_PATCH, SNAPSHOT_PATCH):
         shutil.copyfile(patch,patchdir/patch.name)
     for key in SAMPLE:
         if key in REPLACED:
@@ -128,7 +130,7 @@ def resolve_board(u,soc):
             env=kernel.version_env({},ctx)
             kit=feeds.Module('kit','XnuPrelink',u/'kits/XnuPrelink')
             order=[p.stem for p in patches.plan(ctx,{('kit',kit.name):kit})]
-            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem,ORDER_PATCH.stem,REG_PATCH.stem,LIFETIME_PATCH.stem,SCREEN_PATCH.stem,ADT_OBSERVER.stem,INSET_PATCH.stem,SNAPSHOT_PATCH.stem],'patches.plan order')
+            need(order==[k+'-8796' if k in REPLACED else k for k in SAMPLE]+[p.stem for p in LOCAL_PATCHES]+[Path(SPARSE).stem,ORDER_PATCH.stem,REG_PATCH.stem,LIFETIME_PATCH.stem,SCREEN_PATCH.stem,ADT_OBSERVER.stem,CHOSEN538.stem,INSET_PATCH.stem,SNAPSHOT_PATCH.stem],'patches.plan order')
             sources,_=feeds.read_sources(ctx)
         need(ctx.board['board']['os_profile']==name and ctx.board['soc']['name']=='sm8550','profile selection')
         need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','OS identity')
@@ -605,6 +607,16 @@ def check_patches(u,x):
         need(tracefile.read_bytes() == prior45o, '45O rollback')
         need(apply(ADT_OBSERVER, False) and tracefile.read_bytes() == observed, '45O reapply')
         group.append(ADT_OBSERVER.stem)
+        chosen = CHOSEN538.read_bytes().replace(b'\r\n', b'\n')
+        need(hashlib.sha256(chosen).hexdigest() == '1ebac50313e93781dfda5b3db370c26a629dac067e287df0852357e23ffc2c5a', '538 probe digest')
+        need(not any(line.startswith(b'-') and not line.startswith(b'--- a/') for line in chosen.splitlines()),'538 additive')
+        need(apply(CHOSEN538, True) and apply(CHOSEN538, False),'538 apply')
+        post538 = tracefile.read_bytes()
+        need(post538.count(b'NX729J 538 ADT ') == 1 and post538.count(b'NX729J 45O DT ') == 1,'538 markers')
+        subprocess.run(['git','apply','--no-index','--reverse',str(CHOSEN538)],cwd=root,check=True)
+        need(tracefile.read_bytes() == observed,'538 rollback')
+        need(apply(CHOSEN538, False) and tracefile.read_bytes() == post538,'538 reapply')
+        group.append(CHOSEN538.stem)
         inset = INSET_PATCH.read_bytes().replace(b'\r\n', b'\n')
         need(hashlib.sha256(inset).hexdigest() == '69370efe65c18133833d055c60d40c1ebe8cd9510581c03999bd7d4596574fee', '45P console digest')
         console = root/'osfmk/console/video_console.c'
