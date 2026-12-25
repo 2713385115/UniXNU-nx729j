@@ -70,11 +70,25 @@
  	const unsigned long long history = __atomic_load_n(&nx45k_history, __ATOMIC_RELAXED);
  	const unsigned int phase = __atomic_load_n(&nx45k_phase, __ATOMIC_RELAXED);
  	static const char label[] __attribute__((used)) = "\n    NX729J 45K PHASE=";
-@@ -1102,6 +1151,7 @@
+@@ -1102,6 +1151,21 @@
  		consdebug_putc(c >= 33 && c <= 126 ? (char)c : '.');
  	}
  	consdebug_putc('\n');
 +	nx45r_emit(nx45r_stop);
++#if XNU_QCOM_USB_DEBUG
++    {
++        unsigned int r8_result[4];
++        const unsigned int rc=nxr8_check(r8_result);
++        static const char r8label[] __attribute__((used))="    R8 HEX rc/bytes/ok/panic/bad ";
++        for (unsigned int i=0;i<sizeof(r8label)-1;i++) consdebug_putc(r8label[i]);
++        for (unsigned int i=0;i<5;i++) {
++            const unsigned int x=i ? r8_result[i-1] : rc;
++            for (int j=28;j>=0;j-=4) consdebug_putc("0123456789abcdef"[(x>>j)&15u]);
++            consdebug_putc(i==4 ? '\n' : ' ');
++        }
++        if (rc == 0) nxr8_warm(consdebug_putc);
++    }
++#endif
  }
  /* end NX729J 45K */
  

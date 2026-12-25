@@ -1,7 +1,7 @@
-name: NX729J 20F66 45R platform snapshot
+name: NX729J 20F66 USB-R8 diagnostic
 on:
   push:
-    branches: ['port/nx729j-20f66-45r-arm26-r8']
+    branches: ['port/nx729j-usb-537-r8']
 
 permissions:
   contents: read
@@ -109,7 +109,7 @@ jobs:
           ref: e2e2b7c7c7499fa5ff504f6624f745eb54244d2a
           path: usb-source
           persist-credentials: false
-      - name: Stage pinned SM8550 CDC logging (no worker, no control, no reset)
+      - name: Stage pinned SM8550 CDC logging (no worker, no control, panic-only RESET2)
         run: |
           set -euo pipefail
           if ! brew list --versions llvm@22 >/dev/null; then brew install llvm@22; fi
