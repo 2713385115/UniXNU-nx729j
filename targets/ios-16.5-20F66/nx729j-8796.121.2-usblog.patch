@@ -303,7 +303,7 @@
  #include <sys/codesign.h>
  #include <sys/kdebug.h>
  #include <sys/random.h>
-@@ -707,6 +710,22 @@
+@@ -707,6 +710,29 @@
  	 * This will start displaying progress to the user, start as early as possible
  	 */
  	initialize_screen(NULL, kPEAcquireScreen);
@@ -320,6 +320,13 @@
 +			printf("45G wait=%u seen=0x%x polls=%u io=%u domain=%u/%u restore=%u\n",
 +			    nx.nx_wait, nx.nx_seen, nx.poll_calls, nx.io_failed,
 +			    nx.domain_stage, nx.domain_result, nx.restore_result);
++			if (nx.observed_slot_plus1)
++				printf("USB-R2 conflict slot=%u smr=%x s2cr=%x\n",
++				    nx.observed_slot_plus1 - 1u, nx.observed_smr,
++				    nx.observed_s2cr);
++			printf("USB-R2 scan=%u/%u matches=%u refs=%u banks=%u\n",
++			    nx.nx_scanned, nx.nx_total, nx.nx_matches,
++			    nx.nx_refs, nx.nx_banks);
 +		}
 +	}
 +#endif
