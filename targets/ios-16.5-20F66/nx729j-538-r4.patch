@@ -1,0 +1,211 @@
+--- a/DarwinBootPkg/Driver/BootArgs.h
++++ b/DarwinBootPkg/Driver/BootArgs.h
+@@ -4,7 +4,7 @@
+ 
+ #include <Base.h>
+ 
+-// Darwin 23 pexpert/pexpert/arm64/boot.h ABI; all fields are little-endian.
++// NX729J XNU 8796.121.2 pexpert/pexpert/arm64/boot.h ABI; all fields are little-endian.
+ typedef struct {
+   UINT16  Revision;
+   UINT16  Version;
+@@ -18,7 +18,7 @@
+   UINT32  TreePadding;
+   UINT64  DeviceTree;
+   UINT32  DeviceTreeLength;
+-  CHAR8   CommandLine[1024];
++  CHAR8   CommandLine[608];
+   UINT32  FlagsPadding;
+   UINT64  BootFlags;
+   UINT64  MemorySizeActual;
+@@ -27,7 +27,10 @@
+ STATIC_ASSERT (OFFSET_OF (DARWIN_BOOT_ARGS, DeviceTree) == 0x60, "DT ABI");
+ STATIC_ASSERT (OFFSET_OF (DARWIN_BOOT_ARGS, Video) == 0x28, "video ABI");
+ STATIC_ASSERT (OFFSET_OF (DARWIN_BOOT_ARGS, CommandLine) == 0x6c, "command line ABI");
+-STATIC_ASSERT (OFFSET_OF (DARWIN_BOOT_ARGS, MemorySizeActual) == 0x478, "memory ABI");
+-STATIC_ASSERT (sizeof (DARWIN_BOOT_ARGS) == 0x480, "boot_args ABI");
++STATIC_ASSERT (OFFSET_OF (DARWIN_BOOT_ARGS, DeviceTreeLength) == 0x68, "DT length ABI");
++STATIC_ASSERT (OFFSET_OF (DARWIN_BOOT_ARGS, FlagsPadding) == 0x2cc, "padding ABI");
++STATIC_ASSERT (OFFSET_OF (DARWIN_BOOT_ARGS, BootFlags) == 0x2d0, "flags ABI");
++STATIC_ASSERT (OFFSET_OF (DARWIN_BOOT_ARGS, MemorySizeActual) == 0x2d8, "memory ABI");
++STATIC_ASSERT (sizeof (DARWIN_BOOT_ARGS) == 0x2e0, "boot_args ABI");
+ 
+ #endif
+--- a/DarwinBootPkg/Driver/DarwinBoot.c
++++ b/DarwinBootPkg/Driver/DarwinBoot.c
+@@ -560,6 +560,93 @@
+   }
+ }
+ 
++// NX729J 20F66: no hole accounting or adoption of memory outside the owned run.
++STATIC
++BOOLEAN
++Nx8796Profile (UINT64 Size, UINT64 Floor, UINTN Excluded, UINTN Outside, UINTN Inputs)
++{
++  return (Size == WINDOW_SIZE) && (Floor == 0) && (Excluded == MAX_UINTN) &&
++         (Outside == MAX_UINTN) && (Inputs == MAX_UINTN);
++}
++
++STATIC
++BOOLEAN
++Nx8796Window (UINT64 Base, UINT64 Size)
++{
++  UINT64 End;
++
++  if ((Size != WINDOW_SIZE) || (Base < 0x80000000ULL) ||
++      ((Base & EFI_PAGE_MASK) != 0) || (Base > MAX_UINT64 - Size)) { return FALSE; }
++  End = Base + Size;
++  // Half-open ranges from the pinned NX729J MemoryMapLib, in addition to EFI ownership.
++  if ((Base < 0x80A00000ULL) && (End > 0x80000000ULL)) { return FALSE; } // HYP
++  if ((Base < 0x81A00000ULL) && (End > 0x81200000ULL)) { return FALSE; } // RSRV0
++  if ((Base < 0x81A40000ULL) && (End > 0x81A00000ULL)) { return FALSE; } // XBL DT
++  if ((Base < 0x81C00000ULL) && (End > 0x81A40000ULL)) { return FALSE; } // XBL Ramdump
++  if ((Base < 0x81CA0000ULL) && (End > 0x81C00000ULL)) { return FALSE; } // AOP
++  if ((Base < 0x81F00000ULL) && (End > 0x81D00000ULL)) { return FALSE; } // SMEM
++  if ((Base < 0xA2A80000ULL) && (End > 0x8A800000ULL)) { return FALSE; } // PIL Reserved
++  if ((Base < 0xA5580000ULL) && (End > 0xA2A80000ULL)) { return FALSE; } // Display Demura
++  if ((Base < 0xA7000000ULL) && (End > 0xA6100000ULL)) { return FALSE; } // DBI Dump
++  if ((Base < 0xB8000000ULL) && (End > 0xA8000000ULL)) { return FALSE; } // Kernel
++  if ((Base < 0xBAB00000ULL) && (End > 0xB8000000ULL)) { return FALSE; } // Display Reserved
++  if ((Base < 0xC0200000ULL) && (End > 0xC0000000ULL)) { return FALSE; } // NX ramoops
++  if ((Base < 0x80E00000ULL) && (End > 0x80A00000ULL)) { return FALSE; } // NX RESV 80A00000
++  if ((Base < 0x81CF4000ULL) && (End > 0x81CA0000ULL)) { return FALSE; } // NX RESV 81CA0000
++  if ((Base < 0x81F20000ULL) && (End > 0x81F00000ULL)) { return FALSE; } // NX RESV 81F00000
++  if ((Base < 0x82800000ULL) && (End > 0x82600000ULL)) { return FALSE; } // NX RESV 82600000
++  if ((Base < 0xD8800000ULL) && (End > 0xD4D00000ULL)) { return FALSE; } // NX RESV D4D00000
++  if ((Base < 0xF7A00000ULL) && (End > 0xF3800000ULL)) { return FALSE; } // NX RESV F3800000
++  if ((Base < 0xFC400000ULL) && (End > 0xF7AFC000ULL)) { return FALSE; } // NX RESV F7AFC000
++  if ((Base < 0xFFE00000ULL) && (End > 0xFF800000ULL)) { return FALSE; } // NX RESV FF800000
++  if ((Base < 0xDFC00000ULL) && (End > 0xD8800000ULL)) { return FALSE; } // TZApps Reserved
++  if ((Base < 0xE671D000ULL) && (End > 0xE6440000ULL)) { return FALSE; } // HW Fence
++  return TRUE;
++}
++
++// Accept unordered, adjacent descriptors. Reject holes, aliases and runtime pages.
++// No boot service calls: the key of the final GetMemoryMap must remain valid.
++STATIC
++BOOLEAN
++Nx8796Owned (CONST EFI_MEMORY_DESCRIPTOR *Map, UINTN Bytes, UINTN Stride, UINT64 Base, UINT64 Size)
++{
++  CONST EFI_MEMORY_DESCRIPTOR *D;
++  UINT64 Cursor;
++  UINT64 Next;
++  UINT64 End;
++  UINT64 Limit;
++  UINTN  Off;
++
++  if (!Nx8796Window (Base, Size) || (Map == NULL) || (Stride < sizeof (*Map)) ||
++      ((Stride & 7) != 0) || (Bytes == 0) || ((Bytes % Stride) != 0)) { return FALSE; }
++  Limit = Base + Size;
++  Cursor = Base;
++  while (Cursor < Limit) {
++    Next = Cursor;
++    for (Off = 0; Off < Bytes; Off += Stride) {
++      D = (CONST EFI_MEMORY_DESCRIPTOR *)((CONST UINT8 *)Map + Off);
++      if (D->PhysicalStart >= Limit) { continue; }
++      if (((D->PhysicalStart & EFI_PAGE_MASK) != 0) || (D->NumberOfPages == 0) ||
++          (D->NumberOfPages > (MAX_UINT64 - D->PhysicalStart) / EFI_PAGE_SIZE)) { return FALSE; }
++      End = D->PhysicalStart + EFI_PAGES_TO_SIZE (D->NumberOfPages);
++      if (End <= Cursor) { continue; }
++      if ((D->Type != EfiLoaderCode) || ((D->Attribute & EFI_MEMORY_RUNTIME) != 0)) { return FALSE; }
++      if (D->PhysicalStart <= Cursor) {
++        if (Next != Cursor) { return FALSE; }
++        Next = MIN (End, Limit);
++      }
++    }
++    if (Next == Cursor) { return FALSE; }
++    // No other descriptor may begin inside the span just covered.
++    for (Off = 0; Off < Bytes; Off += Stride) {
++      D = (CONST EFI_MEMORY_DESCRIPTOR *)((CONST UINT8 *)Map + Off);
++      if ((D->PhysicalStart > Cursor) && (D->PhysicalStart < Next)) { return FALSE; }
++    }
++    Cursor = Next;
++  }
++  return TRUE;
++}
++
+ STATIC
+ EFI_STATUS
+ AllocateWindow (KERNEL *Kernel, UINT64 WindowSize, EFI_PHYSICAL_ADDRESS *Address)
+@@ -595,6 +682,7 @@
+     if (RunBytes > BestBytes) { BestBytes = RunBytes; BestStart = Descriptor->PhysicalStart; }
+     Candidate = ALIGN_VALUE (Descriptor->PhysicalStart, BLOCK_SIZE) + (Kernel->Base & (BLOCK_SIZE - 1));
+     if ((Candidate < Descriptor->PhysicalStart) || (End < Candidate) || (End - Candidate < WindowSize)) { continue; }
++    if (!Nx8796Window (Candidate, WindowSize)) { continue; }
+     Status = gBS->AllocatePages (AllocateAddress, EfiLoaderCode, EFI_SIZE_TO_PAGES (WindowSize), &Candidate);
+     if (!EFI_ERROR (Status)) { *Address = Candidate; break; }
+   }
+@@ -1001,7 +1089,7 @@
+   UINTN                           Stride;
+   UINT32                          Version;
+   UINTN                           Attempt;
+-  CHAR8                           CommandLine[1024];
++  CHAR8                           CommandLine[sizeof (((DARWIN_BOOT_ARGS *)0)->CommandLine)];
+   UINT64                          Video[6];
+   LAYOUT                          Layout;
+   UINTN                           ExcludedOffset;
+@@ -1098,6 +1186,10 @@
+   if (!AdtWindowConsistent (WindowFloor, ExcludedOffset)) { Status = EFI_COMPROMISED_DATA; goto Fail; }
+   if (KeepPacked && (!RamdiskPacked || (RamdiskOffset == MAX_UINTN))) { Status = EFI_COMPROMISED_DATA; goto Fail; }
+   if (WindowSize == 0) { WindowSize = WINDOW_SIZE; }
++  if (!Nx8796Profile (WindowSize, WindowFloor, ExcludedOffset, OutsideOffset, InputsOffset)) {
++    Status = EFI_UNSUPPORTED;
++    goto Fail;
++  }
+   if (Kernel.Base > MAX_UINT64 - WindowSize) { Status = EFI_LOAD_ERROR; goto Fail; }
+   if (Request->Ramdisk != NULL) {
+     if ((RamdiskOffset == MAX_UINTN) || (U64 ((UINT8 *)Tree + RamdiskOffset) != 0) ||
+@@ -1215,6 +1307,8 @@
+     Allocated = HeadSize;
+   }
+   if (EFI_ERROR (Status)) { goto Fail; }
++  if (!Nx8796Window (Address, WindowSize) || (Allocated != WindowSize) ||
++      (((Address ^ Kernel.Base) & (BLOCK_SIZE - 1)) != 0)) { Status = EFI_LOAD_ERROR; goto Fail; }
+   PlaceImage (Address, &Kernel, TreeSize, RamdiskBytes, TrustCacheSize, AddonSize, PolicySize, &Layout);
+   ArgsAddress = Layout.Args;
+   TreeAddress = Layout.Tree;
+@@ -1228,6 +1322,12 @@
+     Status = EFI_BAD_BUFFER_SIZE;
+     goto Fail;
+   }
++  if ((ArgsAddress < Address) || (ArgsAddress - Address < Kernel.End - Kernel.Base) ||
++      (Used < SIZE_16KB) || (ArgsAddress - Address > Used - SIZE_16KB) ||
++      (TreeAddress != ArgsAddress + SIZE_16KB) || (TreeSize > Address + Used - TreeAddress)) {
++    Status = EFI_BAD_BUFFER_SIZE;
++    goto Fail;
++  }
+   ZeroMem ((VOID *)(UINTN)Address, (UINTN)Used);
+   for (Index = 0; Index < Kernel.Count; Index++) {
+     CopyMem ((VOID *)(UINTN)(Address + Kernel.Segments[Index].Address - Kernel.Base),
+@@ -1244,7 +1344,7 @@
+   CopyMem (Args->Video, Video, sizeof (Video));
+   Args->DeviceTree = Kernel.Base + TreeAddress - Address;
+   Args->DeviceTreeLength = (UINT32)TreeSize;
+-  CopyMem (Args->CommandLine, CommandLine, sizeof (CommandLine));
++  CopyMem (Args->CommandLine, CommandLine, sizeof (Args->CommandLine));
+   CopyMem ((VOID *)(UINTN)TreeAddress, Tree, TreeSize);
+   if (Request->Ramdisk != NULL) {
+     if (KeepPacked) { CopyMem ((VOID *)(UINTN)RamdiskAddress, Request->Ramdisk, Request->RamdiskSize); }
+@@ -1283,6 +1383,7 @@
+     Status = GetMap (&Map, &Capacity, &MapSize, &Key, &Stride);
+     if (EFI_ERROR (Status)) { goto Fail; }
+   }
++  Print (L"NX729J R4 8796: cmd=608 size=0x%lx actual=0x%lx\n", Args->MemorySize, Args->MemorySizeActual);
+   Print (L"DARWINBOOT: ARM64 va=0x%lx pa=0x%lx args=0x%lx entry=0x%lx owned=0x%lx\n",
+          Kernel.Base, Address, ArgsAddress, Address + Kernel.Entry - Kernel.Base, (UINT64)WindowSize);
+   ReleaseOutsidePayload = (InputsOffset != MAX_UINTN) && (OutsideOffset != MAX_UINTN) &&
+@@ -1449,6 +1550,14 @@
+       DEBUG ((DEBUG_ERROR, "EBS FAIL(DescribeWindow): status=0x%lx attempt=%lu map=0x%lx cap=0x%lx\n", (UINT64)Status, (UINT64)Attempt, (UINT64)MapSize, (UINT64)Capacity));
+       CpuDeadLoop ();
+     }
++    if ((Args->MemorySize != WindowSize) || (Args->MemorySizeActual != WindowSize) ||
++        (Args->BootFlags != 0) || (Args->FlagsPadding != 0) ||
++        (CompareMem (Args->CommandLine, CommandLine, sizeof (CommandLine)) != 0) ||
++        !Nx8796Owned (Map, MapSize, Stride, Address, WindowSize)) {
++      if (Attempt == 0) { Status = EFI_COMPROMISED_DATA; goto Fail; }
++      CpuDeadLoop ();
++      return EFI_ABORTED;
++    }
+     Status = gBS->ExitBootServices (mImage, Key);
+     if (!EFI_ERROR (Status)) {
+       if (Excluded == NULL) {

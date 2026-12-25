@@ -218,7 +218,12 @@ def main(u, board, fw, *, fat=False, stage3=False, entry=False, mmu6=False, vm9=
         if entry:
             from entry_probe import instrument
             image, diagnostic = instrument(u,tmp,image,mmu6=mmu6,vm9=vm9,pe12=pe12,serial9=serial9,console9=console9)
-        probe(db/'DarwinBootPkg/Driver',tmp,image,tree,plain,cache)
+        import r4_driver
+        staged = u.parent/'R4DarwinBoot'
+        need((ctx.tree/'drivers/DarwinBoot').resolve(strict=True) == staged.resolve(strict=True), 'R4 build link')
+        driver = r4_driver.compare_module(u,fw,HERE,staged)
+        r4_driver.verify_fv((fv/'FVMAIN.Fv').read_bytes())
+        probe(driver,tmp,image,tree,plain,cache)
         if stage3:
             need(fat, 'stage3 requires prior FAT verification')
             from stage3 import export

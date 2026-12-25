@@ -1,7 +1,7 @@
-name: NX729J 20F66 5-38-R1 chosen observer with R11 USB
+name: NX729J 20F66 5-38-R4 XNU 8796 boot args with R11 USB
 on:
   push:
-    branches: ['port/nx729j-538-r1']
+    branches: ['port/nx729j-538-r4']
 
 permissions:
   contents: read
@@ -248,8 +248,10 @@ jobs:
         run: |
           set -euo pipefail
           export CLANG_BIN="$FW_CLANG_BIN"
-          python3 UniXNU/unixnu build firmware -D probe --os ios-16.5-20F66 --uefi "$PWD/uefi" --target DEBUG
+          python3 device/targets/ios-16.5-20F66/r4_driver.py stage UniXNU uefi R4DarwinBoot
+          python3 UniXNU/unixnu build firmware -D probe --os ios-16.5-20F66 --uefi "$PWD/uefi" --target DEBUG --local-module "driver:DarwinBoot=$PWD/R4DarwinBoot"
           python3 device/targets/ios-16.5-20F66/check_fv.py uefi
+          python3 device/targets/ios-16.5-20F66/r4_driver.py verify UniXNU uefi R4DarwinBoot
       - name: R11 verify driver set and dispatch list in firmware volume
         if: env.STAGE3 == 'true'
         run: python3 device/targets/ios-16.5-20F66/usb_r11.py check
