@@ -1,0 +1,15 @@
+--- a/iokit/KernelConfigTables.cpp
++++ b/iokit/KernelConfigTables.cpp
+@@ -56,4 +56,12 @@
+     "     'IOProviderClass' = IOPlatformExpertDevice;"
+     "     'IOProbeScore'    = 0:32;"
+     "   }"
++#if defined(XNU_NATIVE_AES) && XNU_NATIVE_AES
++    "   ,{"
++    "     'IOClass'         = NativeAES;"
++    "     'IOProviderClass' = IOResources;"
++    "     'IOResourceMatch' = IOBSD;"
++    "     'IOProbeScore'    = 1000:32;"
++    "   }"
++#endif
+     ")";

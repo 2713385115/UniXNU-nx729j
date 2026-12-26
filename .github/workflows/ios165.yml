@@ -1,14 +1,14 @@
-name: NX729J 20F66 5-38-R6-U native XNU and isolated SoftwareAES object
+name: NX729J 20F66 5-38-R6-W native XNU and registry record replay
 on:
   push:
-    branches: ['port/nx729j-538-r6-u']
+    branches: ['port/nx729j-538-r6-w']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: github.event.head_commit.message == 'R6-U compile only' && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: github.event.head_commit.message == 'R6-W compile only' && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     # 45R: use the ARM64 image and Xcode version from successful run 60.
     runs-on: macos-26
     timeout-minutes: 240
@@ -157,28 +157,12 @@ jobs:
           set -euo pipefail
           python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Compile SoftwareAES separately against fresh 20F66 records
+      - name: Replay real KernelConfigTables command in isolation
         env:
-          UNIXNU_XNU_COMMIT: c54f35ca767986246321eb901baf8f5ff7923f6a
           UNIXNU_XNU_ARCH: arm64
           UNIXNU_IOS_VERSION: '16.5'
         run: |
           set -euo pipefail
-          tree="$PWD/UniXNU/out/nx729j/ios-16.5-20F66/nx729j/tree"
-          tool="$PWD/device/targets/ios-16.5-20F66/compile_only.py"
-          src="$PWD/UniXNU/drivers/SoftwareAES"
-          test "$(git -C "$src" rev-parse HEAD)" = f0a748968973a1eb865d431e358cf1be902dbb11
-          cd "$tree"
-          if [[ ! -e drivers/SoftwareAES ]]; then ln -s "$src" drivers/SoftwareAES; fi
-          cmp "$src/NativeAES.cpp" drivers/SoftwareAES/NativeAES.cpp
-          cmp "$src/OriginalAESABI.h" drivers/SoftwareAES/OriginalAESABI.h
-          test -f drivers/SoftwareAES/NativeAES.cpp
+          tool="$PWD/device/targets/ios-16.5-20F66/registry.py"
+          cd UniXNU/out/nx729j/ios-16.5-20F66/nx729j/tree
           python3 "$tool" | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Retain only the ABI fingerprints
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: r6u-abi
-          path: ${{ runner.temp }}/r6u-slots.json
-          if-no-files-found: error
-          retention-days: 7
