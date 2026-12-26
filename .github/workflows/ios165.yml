@@ -1,14 +1,14 @@
-name: NX729J 20F66 5-38-R6-T native XNU and isolated SoftwareAES object
+name: NX729J 20F66 5-38-R6-U native XNU and isolated SoftwareAES object
 on:
   push:
-    branches: ['port/nx729j-538-r6-t']
+    branches: ['port/nx729j-538-r6-u']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: github.event.head_commit.message == 'R6-T compile only' && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: github.event.head_commit.message == 'R6-U compile only' && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     # 45R: use the ARM64 image and Xcode version from successful run 60.
     runs-on: macos-26
     timeout-minutes: 240
@@ -174,3 +174,11 @@ jobs:
           cmp "$src/OriginalAESABI.h" drivers/SoftwareAES/OriginalAESABI.h
           test -f drivers/SoftwareAES/NativeAES.cpp
           python3 "$tool" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Retain only the ABI fingerprints
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: r6u-abi
+          path: ${{ runner.temp }}/r6u-slots.json
+          if-no-files-found: error
+          retention-days: 7

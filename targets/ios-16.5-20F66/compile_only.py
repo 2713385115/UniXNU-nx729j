@@ -32,10 +32,15 @@ def main():
  for i in range(num):
   addr,f=struct.unpack_from('<II',data,at+i*8)
   if f>>27&1 and f>>28==0 and f>>25&3==3:
+   need(section['va']+addr not in rel,'duplicate relocation')
    rel[section['va']+addr]=syms[f&0xffffff][0]
  start=vt+16
  slots=[rel.get(start+8*i) for i in range(181)]
  need(all(slots) and start+181*8 not in rel,'unconfirmed 181-slot layout')
  need(sum('9NativeAES10performAES' in s for s in slots)==2,'performAES overloads')
+ hashes=[hashlib.sha256(s.encode('ascii')).hexdigest() for s in slots]
+ result=dict(schema=1,object_sha256=hashlib.sha256(data).hexdigest(),slot_hashes=hashes)
+ dest=Path(os.environ['RUNNER_TEMP'])/'r6u-slots.json'
+ with dest.open('x',encoding='ascii') as f:json.dump(result,f)
  print(json.dumps(dict(object_sha256=hashlib.sha256(data).hexdigest(),slots=len(slots),bound=False,abi_fully_verified=False)))
 if __name__=='__main__':main()
