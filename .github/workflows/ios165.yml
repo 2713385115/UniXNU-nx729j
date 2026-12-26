@@ -1,7 +1,7 @@
-name: NX729J 20F66 5-38-R5 XNU 8796 handoff observation
+name: NX729J 20F66 5-38-R7B SecureDT handoff metadata
 on:
   push:
-    branches: ['port/nx729j-538-r5']
+    branches: ['port/nx729j-538-r7b']
 
 permissions:
   contents: read

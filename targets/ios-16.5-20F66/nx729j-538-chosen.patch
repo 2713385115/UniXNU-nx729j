@@ -8,7 +8,15 @@
  
  #include <sys/pgo.h>
  
-@@ -8244,6 +8245,46 @@
+@@ -8226,6 +8227,7 @@
+ /* end NX729J 45K */
+ 
+ extern "C" void nx729j_45j_snapshot(int phase);
++extern "C" int nx729j_r7b_metadata(int *, int *);
+ 
+ /* NX729J 45O: observe one public ADT label; never modify boot inputs. */
+ static void
+@@ -8244,6 +8246,53 @@
  	    memcmp(value, expected, sizeof(expected)) == 0;
  	printf("    NX729J 45O DT n=%d q=%d p=%d len=%u eq=%d\n",
  	    node_rc, queried ? 1 : 0, prop_rc, found ? length : 0U, match ? 1 : 0);
@@ -22,6 +30,13 @@
 +	printf("NX729J 538 ADT queried=%d policy_rc=%d policy_len=%u manifest_rc=%d manifest_len=%u\n",
 +	    queried ? 1 : 0, pr, (queried && pr == kSuccess && policy) ? policy_len : 0U,
 +	    mr, (queried && mr == kSuccess && manifest) ? manifest_len : 0U);
++	int initial[8], current_dt[8];
++	const int captures = nx729j_r7b_metadata(initial, current_dt);
++	for (int stage = 0; stage < 2; stage++) {
++		const int *r = stage == 0 ? initial : current_dt;
++		printf("NX729J R7B ADT stage=%d seen=%d chosen=%d mp=%d ib=%d policy=%d manifest=%d bnch=%d tc=%d size=%d\n",
++		    stage, captures, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
++	}
 +	/* R5: diagnostic metadata only; no security decisions and no writes to the ADT. */
 +	DTEntry map = NULL, mp = NULL;
 +	const void *range = NULL, *only = NULL, *uid = NULL;
@@ -71,3 +86,67 @@
  	amfi = mfi;
 +	printf("NX729J 538R5 REG amfi stored\n");
  }
+--- a/pexpert/gen/device_tree.c
++++ b/pexpert/gen/device_tree.c
+@@ -228,6 +228,48 @@
+ 	return NULL;
+ }
+ 
++/* NX729J R7B: metadata only, never retain DT pointers or property data. */
++static int nx7_first[8];
++static int nx7_seen;
++static int
++nx7_length(DTEntry node, const char *key)
++{
++	const void *value = NULL;
++	unsigned int len = 0;
++	if (node == NULL) {
++		return -2;
++	}
++	if (SecureDTGetProperty(node, key, &value, &len) != kSuccess) {
++		return -1;
++	}
++	return len <= 0x7fffffffU ? (int)len : -3;
++}
++
++static void
++nx7_sample(int *out)
++{
++	DTEntry chosen = NULL, mp = NULL, ib = NULL, map = NULL;
++	out[0] = SecureDTLookupEntry(NULL, "/chosen", &chosen);
++	out[1] = SecureDTLookupEntry(NULL, "/chosen/manifest-properties", &mp);
++	out[2] = SecureDTLookupEntry(NULL, "/chosen/iBoot", &ib);
++	out[3] = nx7_length(out[0] == kSuccess ? chosen : NULL, "mix-n-match-prevention-status");
++	out[4] = nx7_length(out[0] == kSuccess ? chosen : NULL, "boot-manifest-hash");
++	out[5] = nx7_length(out[1] == kSuccess ? mp : NULL, "BNCH");
++	out[6] = nx7_length(SecureDTLookupEntry(NULL, "/chosen/memory-map", &map) == kSuccess ? map : NULL, "TrustCache");
++	out[7] = DTSize <= 0x7fffffffU ? (int)DTSize : -3;
++}
++
++int nx729j_r7b_metadata(int *first, int *now);
++int
++nx729j_r7b_metadata(int *first, int *now)
++{
++	for (int i = 0; i < 8; i++) {
++		first[i] = nx7_first[i];
++	}
++	nx7_sample(now);
++	return nx7_seen;
++}
++
+ /*
+  * External Routines
+  */
+@@ -241,6 +283,12 @@
+ 	DTSize = size;
+ 	DTEnd = (vm_offset_t)DTRootNode + DTSize;
+ 	DTInitialized = (DTRootNode != 0);
++	if (DTInitialized && nx7_seen < 0x7fffffff) {
++		if (nx7_seen == 0) {
++			nx7_sample(nx7_first);
++		}
++		nx7_seen++;
++	}
+ }
+ 
+ bool

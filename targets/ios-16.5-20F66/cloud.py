@@ -122,7 +122,7 @@ def check_output(u):
     output = work/'kernel/kernel.macho'
     record = json.loads(output.with_suffix('.json').read_bytes())
     raw = output.read_bytes()
-    for mark in (b'NX729J 538R5 TC ', b'NX729J 538R5 DT ', b'NX729J 538R5 REG img4 stored', b'NX729J 538R5 REG amfi stored'):
+    for mark in (b'NX729J R7B ADT stage=', b'NX729J 538R5 TC ', b'NX729J 538R5 DT ', b'NX729J 538R5 REG img4 stored', b'NX729J 538R5 REG amfi stored'):
         need(mark in raw, 'missing R5 diagnostic marker: ' + repr(mark))
     need(record['mode']=='native-only' and record['prelink_skipped'] is True,'unexpected prelink')
     need(struct.unpack_from('<4I',raw)==(0xfeedfacf,0x100000c,0,2),'expected arm64 MH_EXECUTE')
@@ -183,7 +183,7 @@ def check_prelink(u):
     record = json.loads(output.with_suffix('.json').read_bytes())
     inv = json.loads((HERE/'qualification.json').read_bytes())['prelink_inventory']
     raw = output.read_bytes()
-    for mark in (b'NX729J 538R5 TC ', b'NX729J 538R5 DT ', b'NX729J 538R5 REG img4 stored', b'NX729J 538R5 REG amfi stored'):
+    for mark in (b'NX729J R7B ADT stage=', b'NX729J 538R5 TC ', b'NX729J 538R5 DT ', b'NX729J 538R5 REG img4 stored', b'NX729J 538R5 REG amfi stored'):
         need(mark in raw, 'missing R5 diagnostic marker: ' + repr(mark))
     need(struct.unpack_from('<4I',raw)==(0xfeedfacf,0x100000c,0,2),'candidate format')
     digest = hashlib.sha256(raw).hexdigest()

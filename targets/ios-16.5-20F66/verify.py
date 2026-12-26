@@ -56,7 +56,7 @@ def stage_probe(root,probe):
     patchdir=target/'patches/xnu'
     patchdir.mkdir(parents=True)
     shutil.copyfile(HERE/'series',patchdir/'series')
-    need(hashlib.sha256(CHOSEN538.read_bytes().replace(b'\r\n',b'\n')).hexdigest() == 'caa15d6e9a20f2b84d2dbf9c0f7b28a3f1eb264629c1655c94bf267265dd2a6f','538 stage digest')
+    need(hashlib.sha256(CHOSEN538.read_bytes().replace(b'\r\n',b'\n')).hexdigest() == '8706c7db4290d4f859661d3d7a6879d25d7ae77ccd224c8aaa0dfe49d3bb3b2b','538 stage digest')
     (root/'scripts').mkdir(exist_ok=True)
     shutil.copyfile(HERE/'build-nx-usblog.py',root/'scripts/build-nx-usblog.py')
     for patch in (*LOCAL_PATCHES, ORDER_PATCH, REG_PATCH, LIFETIME_PATCH, SCREEN_PATCH, ADT_OBSERVER, CHOSEN538, INSET_PATCH, SNAPSHOT_PATCH):
@@ -413,7 +413,7 @@ def check_patches(u,x):
     files.update(re.findall(r'^(?:--- a/|\+\+\+ b/)([^\s]+)',USB_PATCH.read_text(),re.M))
     kit=u/'kits/XnuPrelink'
     files.add('libkern/crypto/register_crypto.c')
-    files.update(('libkern/img4/interface.c','libkern/amfi/amfi.c'))
+    files.update(('libkern/img4/interface.c','libkern/amfi/amfi.c','pexpert/gen/device_tree.c'))
     files.add('osfmk/console/video_console.c')
     files.update(('osfmk/kern/startup.c','libsa/bootstrap.cpp','iokit/bsddev/IOKitBSDInit.cpp'))
     sparse=kit/'patches'/SPARSE
@@ -609,9 +609,9 @@ def check_patches(u,x):
         need(apply(ADT_OBSERVER, False) and tracefile.read_bytes() == observed, '45O reapply')
         group.append(ADT_OBSERVER.stem)
         chosen = CHOSEN538.read_bytes().replace(b'\r\n', b'\n')
-        need(hashlib.sha256(chosen).hexdigest() == 'caa15d6e9a20f2b84d2dbf9c0f7b28a3f1eb264629c1655c94bf267265dd2a6f', '538 probe digest')
+        need(hashlib.sha256(chosen).hexdigest() == '8706c7db4290d4f859661d3d7a6879d25d7ae77ccd224c8aaa0dfe49d3bb3b2b', '538 probe digest')
         need(not any(line.startswith(b'-') and not line.startswith(b'--- a/') for line in chosen.splitlines()),'538 additive')
-        r5_paths = [tracefile, root/'libkern/img4/interface.c', root/'libkern/amfi/amfi.c']
+        r5_paths = [tracefile, root/'libkern/img4/interface.c', root/'libkern/amfi/amfi.c', root/'pexpert/gen/device_tree.c']
         r5_prior = [p.read_bytes() for p in r5_paths]
         need(apply(CHOSEN538, True) and apply(CHOSEN538, False),'538 apply')
         r5_after = [p.read_bytes() for p in r5_paths]
