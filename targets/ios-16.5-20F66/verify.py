@@ -52,7 +52,10 @@ def stage_probe(root,probe):
     need(not target.exists() and not probe.exists(), 'use fresh staging directories')
     target.joinpath('configs').mkdir(parents=True)
     shutil.copyfile(HERE/'profile.toml.in',target/'profile.toml')
-    shutil.copyfile(HERE/'ios.config',target/'configs/ios.config')
+    ios=(HERE/'ios.config').read_text(encoding='utf8')
+    need(ios.count('CONFIG_XNU_NATIVE_AES=n')==1,'unexpected AES baseline')
+    (target/'configs/ios.config').write_text(ios.replace('CONFIG_XNU_NATIVE_AES=n',
+        'CONFIG_XNU_NATIVE_AES=y'),encoding='utf8')
     patchdir=target/'patches/xnu'
     patchdir.mkdir(parents=True)
     shutil.copyfile(HERE/'series',patchdir/'series')
@@ -76,8 +79,7 @@ def stage_probe(root,probe):
     # Exclude legacy payload, package and root volume identifiers from the OS probe.
     text=(device/'board.toml').read_text().split('[payload]')[0]
     text=text.replace('ipados-17.7.11-21H461',name).replace('os:configs/ipados.config','os:configs/ios.config')
-    text=text.replace('    "SoftwareAES",\n','')
-    need('SoftwareAES' not in text,'unexpected optional kext dependency')
+    need('"SoftwareAES"' in text,'missing SoftwareAES source selection')
     text,n=re.subn(r'patch_series = \[.*?\]', 'patch_series = ["os:patches/xnu/series"]',text,flags=re.S)
     need(n==1 and '21H461' not in text,'legacy OS selection')
     chip=tomllib.loads((device/'board.toml').read_text(encoding='utf-8'))['payload']['adt']['chip_id']
@@ -94,10 +96,13 @@ def check_native(board,flags):
     need(spec==CONFIG['kernel']['prelink'] and spec['slide']=='-0x1000000' and
          spec['tool']=='kits/nx729j/prelink20.py' and len(set(spec['roots']))==30,
          'incorrect static prelink selection')
-    need(flags['XNU_NATIVE_AES']=='0' and flags['XNU_NATIVE_VIRTIO_BLOCK']=='0' and
+    need(flags['XNU_NATIVE_AES']=='1' and flags['XNU_NATIVE_VIRTIO_BLOCK']=='0' and
          flags['XNU_NATIVE_RAM_BLOCK']=='0','original storage prelink required')
-    need('SoftwareAES' not in board['components']['include'] and
-         not any('aes' in x.lower() for x in board['kernel']['archives']),'unexpected AES binding')
+    archives=board['kernel']['archives']
+    need({'ArmDTPlatform','SoftwareAES','XnuPrelink'} <= set(board['components']['include']),
+         'missing required provider component')
+    need([x for x in archives if 'aes' in x.lower()] ==
+         ['component:SoftwareAES','build-software-aes-bindings.py'],'AES archive order')
     need('build-corecrypto-14.py' in board['kernel']['archives'],'missing source archive')
 
 
@@ -265,8 +270,12 @@ def check_panic_adt(tree):
          'unexpected panic memory size')
 
 
-def check_image4_method(tree):
+def check_image4_method(tree, *, ipsw_template=False):
     """20F66 expects an exact NUL-terminated string, not a prefix or padded value."""
+    if not ipsw_template:
+        env = CONFIG['adt']['chosen']['string'].get('osenvironment')
+        need(env == 'main' and tree['/device-tree/chosen'].get('osenvironment') == b'main\0',
+             'NX729J 20F66 missing or malformed normal OS environment')
     name = 'crypto-hash-method'
     method = CONFIG['adt']['chosen']['string'][name]
     need(method == 'sha2-384', 'unexpected 20F66 hash method')
@@ -292,16 +301,49 @@ def read_apple(tree):
             name,size=struct.unpack('<32sI',take(36))
             name=name.split(b'\0',1)[0].decode()
             size&=0x7fffffff
-            if name == 'crypto-hash-method':
-                need(name not in props, 'duplicate crypto-hash-method')
+            need(name and name not in props, 'duplicate or empty property: ' + name)
             props[name]=take(size)
             take((-size)%4)
         path=parent+'/'+props.get('name',b'?').split(b'\0',1)[0].decode()
+        need('name' in props and path not in nodes,'missing name or duplicate ADT node')
         nodes[path]=props
         for i in range(k):walk(path,depth+1)
     walk('',0)
     if any(tree[at:]):raise ValueError('trailing bytes')
     return nodes
+
+CHOSEN='/device-tree/chosen'
+# Inventory only. Shape cannot authenticate a boot session.
+SESSION_U32=('mix-n-match-prevention-status','certificate-production-status',
+             'effective-production-status-ap','certificate-security-mode','effective-security-mode-sep',
+             'effective-security-mode-ap','internal-use-only-unit','research-enabled',
+             'engineering-use-only-unit','factory-prerelease-global-trust','amfi-only-platform-code')
+
+def check_r6p(tree, *, trust):
+    check_image4_method(tree)
+    chosen=tree[CHOSEN]
+    need(len(chosen.get('unique-chip-id',b''))==8 and chosen.get('chip-id')==struct.pack('<I',519),
+         'NX729J identifier layout')
+    need(tree.get('/device-tree/defaults',{}).get('kern.maxvnodes')==struct.pack('<I',10000),
+         'defaults missing or malformed')
+    mp=CHOSEN+'/manifest-properties'
+    need(mp in tree and CHOSEN+'/memory-map' in tree,'missing loader nodes')
+    slot=tree[CHOSEN+'/memory-map'].get('TrustCache')
+    need(slot==(bytes(16) if trust else None),'invalid pre-loader TrustCache slot')
+    fields=[(CHOSEN,k,4) for k in SESSION_U32]+[(CHOSEN,'boot-manifest-hash',48),(mp,'BNCH',48)]
+    missing=[]
+    for path,key,width in fields:
+        if key not in tree[path]:
+            missing.append(path+'/'+key)
+        else:
+            need(len(tree[path][key])==width,'invalid width: '+key)
+    return missing
+
+def require_session(tree):
+    missing=check_r6p(tree,trust=True)
+    need(not missing,'missing session inputs: '+', '.join(missing))
+    # No authenticated session adapter exists in this offline target.
+    raise ValueError('session provenance not verified; offline validation only')
 
 def check_tree(manifest, image, hardware, board):
     from unixnu import devicetree
@@ -311,7 +353,7 @@ def check_tree(manifest, image, hardware, board):
                  if item['Info']['RestoreBehavior']=='Erase' and item['Info']['DeviceClass']==CONFIG['ipsw']['device_class']]
     need(hashlib.sha384(image).digest()==identity['Manifest']['DeviceTree']['Digest'],'DeviceTree digest')
     original=read_apple(lzfse.decompress(im4p_payload(image)))
-    check_image4_method(original)
+    check_image4_method(original, ipsw_template=True)
     for section,path in [('root','/device-tree'),('product','/device-tree/product')]:
         for key,string in CONFIG['adt'][section]['string'].items():
             need(original[path][key].split(b'\0')[0]==string.encode(), 'Apple DT '+key)
@@ -320,7 +362,7 @@ def check_tree(manifest, image, hardware, board):
     # OS identity from the selected IPSW, I/O solely from NX729J. No deployable ADT is written.
     fixture=devicetree.generate(hardware,board,unique_chip_id='1')
     tree=read_apple(fixture)
-    check_image4_method(tree)
+    check_r6p(tree,trust=False)
     chosen=tree['/device-tree/chosen']
     need(chosen['chip-id']==struct.pack('<I',519) and 'root-matching' not in chosen,'stale ADT')
     root=tree['/device-tree']

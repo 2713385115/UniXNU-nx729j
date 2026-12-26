@@ -27,6 +27,8 @@ archives = [
   "build-corecrypto-14.py --namespace",
   "component:ArmDTPlatform",
   "component:ArmCpu",
+  "component:SoftwareAES",
+  "build-software-aes-bindings.py",
   "build-libpthread-kernel.py",
   "build-nx-usblog.py",
 ]
@@ -85,6 +87,8 @@ compatible = "D221AP"
 
 # Match the manifest-verified D221AP 20F66 DeviceTree. OS input, not board data.
 [adt.chosen.string]
+# NX729J normal OS boot, not a recovery or restore session.
+osenvironment = "main"
 crypto-hash-method = "sha2-384"
 
 [adt.product.string]
@@ -97,3 +101,12 @@ artwork-display-gamut = "P3"
 [adt.product.u32]
 artwork-scale-factor = 3
 artwork-device-subtype = 2436
+
+# R6-P: OS tuning, not a board identifier or an authorization.
+[adt.defaults.u32]
+"kern.maxvnodes" = 10000
+
+# Types reserved for authenticated per-boot input. Never bake in session values.
+[adt.chosen.u32]
+[adt.chosen.bytes]
+[adt.manifest_properties.bytes]

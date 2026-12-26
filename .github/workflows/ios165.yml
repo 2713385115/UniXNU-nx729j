@@ -1,14 +1,14 @@
-name: NX729J 20F66 5-38-R6-W native XNU and registry record replay
+name: NX729J 20F66 5-38-R6-X native XNU and registry record replay
 on:
   push:
-    branches: ['port/nx729j-538-r6-w']
+    branches: ['port/nx729j-538-r6-x']
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: github.event.head_commit.message == 'R6-W compile only' && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
+    if: github.event.head_commit.message == 'R6-X compile only' && github.run_attempt == 1 && github.repository == '2713385115/UniXNU-nx729j'
     # 45R: use the ARM64 image and Xcode version from successful run 60.
     runs-on: macos-26
     timeout-minutes: 240
@@ -82,7 +82,7 @@ jobs:
           git -C UniXNU submodule update --init --recursive
           python3 device/targets/ios-16.5-20F66/cloud.py stage --unixnu UniXNU --board probe
           python3 UniXNU/unixnu defconfig nx729j_defconfig -D probe --os ios-16.5-20F66
-          python3 device/targets/ios-16.5-20F66/cloud.py check --unixnu UniXNU --board probe
+          python3 device/targets/ios-16.5-20F66/cloud.py records --unixnu UniXNU --board probe
       - name: Verify Apple 20F66 kernelcache and manifest
         timeout-minutes: 12
         run: python3 device/targets/ios-16.5-20F66/cloud.py cache --unixnu UniXNU --board probe
@@ -117,46 +117,27 @@ jobs:
             echo "XNU_EXTRA_CFLAGS=-Wno-reserved-identifier -Wno-pre-c11-compat -Wno-missing-designated-field-initializers -Wno-suggest-override -Wno-unnecessary-virtual-specifier -Wno-suggest-destructor-override -Wno-ms-bitfield-padding -DXNU_QCOM_USB_DEBUG=1 -I$mod/include"
             echo "XNU_EXTRA_LD_ARCHIVES=-Wl,-force_load,$out/libQcomXnuUsbDebug.a"
           } >> "$GITHUB_ENV"
-      - name: Compile native XNU 8796.121.2 for arm64
-        id: compile
+      - name: Generate 8796 records only with the R6-P profile
         run: |
           set -euo pipefail
-          # Xcode 26.3 rejects one optional warning switch hardcoded by build-arm-driver.py.
-          # Only the disposable pinned checkout is adjusted; keep -Werror and all other flags.
           python3 - <<'PY'
-          from hashlib import sha256
           from pathlib import Path
-          from subprocess import run
-          driver = Path('UniXNU/scripts/build-arm-driver.py')
-          src = driver.read_bytes()
-          flag = '-Wno-unnecessary-virtual-specifier'
-          item = ("'" + flag + "', ").encode()
-          if (driver.is_symlink() or sha256(src).hexdigest() != 'bf3cbcf7de988a611f43994f2ef39805fa90ded9aebcb4f27e5348a301863fd5'
-                  or src.count(item) != 1):
-              raise SystemExit('unexpected UniXNU driver builder')
-          cmd = ['xcrun', '--sdk', 'iphoneos', 'clang++', '-target', 'arm64-apple-ios16.5',
-                 '-fsyntax-only', '-x', 'c++', '-Wall', '-Wextra', '-Werror', '-Wno-unused-parameter',
-                 '-Wno-c99-designator', '-Wno-reorder-init-list', '-Wno-deprecated-enum-enum-conversion']
-          run(cmd + ['-'], input=b'int x;\n', check=True)
-          trial = run(cmd + [flag, '-'], input=b'int x;\n', capture_output=True)
-          if trial.returncode:
-              err = trial.stderr.decode(errors='replace')
-              if "unknown warning option '" + flag + "'" not in err or err.count('error:') != 1:
-                  raise SystemExit('unexpected driver compiler diagnostic: ' + err[:240])
-              fixed = src.replace(item, b'', 1)
-              compile(fixed, str(driver), 'exec')
-              driver.write_bytes(fixed)
-              print('ArmDTPlatform/ArmCpu: removed only unsupported ' + flag + '; retained -Werror')
-          else:
-              print('ArmDTPlatform/ArmCpu: compiler accepts driver flags unchanged')
+          p=Path('UniXNU/scripts/unixnu/kernel.py')
+          s=p.read_text()
+          anchor='    build_archives(ctx, env)\n'
+          if s.count(anchor)!=1: raise SystemExit('unexpected build path')
+          stop='''    if env.get("XNU_NATIVE_AES")!="1" or env.get("XNU_CRYPTO_BOOTSTRAP")!="prelinked" or env.get("XNU_SOURCE_CORECRYPTO14")!="1":
+                  raise SystemExit("wrong R6-P profile flags")
+              if not (obj_dir / "iokit/DEVELOPMENT/KernelConfigTables.cpo.json").is_file():
+                  raise SystemExit("no registry compile record")
+              print("R6-X records ready, stopping before driver archives")
+              raise SystemExit(0)
+          '''
+          updated=s.replace(anchor,stop+anchor)
+          compile(updated,str(p),'exec')
+          p.write_text(updated)
           PY
           python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
-      - name: Verify native Mach-O, sparse index, provider selection and digest
-        id: verify_native
-        run: |
-          set -euo pipefail
-          python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe | tee -a "$GITHUB_STEP_SUMMARY"
-
       - name: Replay real KernelConfigTables command in isolation
         env:
           UNIXNU_XNU_ARCH: arm64

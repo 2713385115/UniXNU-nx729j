@@ -64,4 +64,6 @@ def test(rec,patch):
 if __name__=='__main__':
  sys.path[:0]=[str(Path.cwd()/p) for p in ('scripts','kits/XnuPrelink')]
  record=Path('build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/KernelConfigTables.cpo.json')
- print(json.dumps(test(json.loads(record.read_text().strip().rstrip(',')),Path(__file__).with_name('native-aes-8796.review.patch').read_text())))
+ result=test(json.loads(record.read_text().strip().rstrip(',')),Path(__file__).with_name('native-aes-8796.review.patch').read_text())
+ print(json.dumps(result))
+ need(result['record_macro']=='on' and result['unforced_entry'],'AES macro not propagated')

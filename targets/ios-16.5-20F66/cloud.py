@@ -11,7 +11,19 @@ from verify import CONFIG, HERE, Q, git, need, stage_probe, stage_cpu, check_nat
 OS = 'ios-16.5-20F66'
 
 
-def check_plan(u, board, soc):
+def check_aes_inputs(u):
+    # Do not fall back to assembly recorded for an unrelated kernelcache.
+    audit=u/'build/image4-ignition/aes-interface-audit.json'
+    need(audit.is_file(),'missing 20F66 SoftwareAES ABI audit')
+    raw=audit.read_bytes()
+    pin=Q.get('aes_audit_sha256')
+    need(pin and hashlib.sha256(raw).hexdigest()==pin,'unqualified AES audit')
+    data=json.loads(raw)
+    need(data.get('original_sha256')==CONFIG['kernel']['prelink']['kernelcache_sha256']
+         and data.get('methods') and data.get('live_metaclasses',{}).get('IOAESAccelerator'),
+         'wrong AES audit target or missing method metadata')
+
+def check_plan(u, board, soc, *, records_only=False):
     sys.path.insert(0, str(u / 'scripts'))
     from unixnu import cli, feeds, kernel, patches
     options = ['build', 'kernel', '--skip-prelink', '-D', str(board), '--os', OS]
@@ -22,7 +34,7 @@ def check_plan(u, board, soc):
     pins = json.loads((HERE.parents[1] / 'docs/pins.json').read_bytes())['modules']
     selected = {s['id']: modules[s['kind'],s['id']].path for s in ctx.component_specs}
     selected['sm8550'] = ctx.soc.path
-    need(set(selected) == set(pins)-{'SoftwareAES'}, 'unexpected component selection')
+    need(set(selected) == set(pins), 'unexpected component selection')
     for name, path in selected.items():
         need(path and git(path,'rev-parse','HEAD').decode().strip()==pins[name], name+' revision')
     report = json.loads((HERE/'qualification.json').read_bytes())
@@ -46,6 +58,8 @@ def check_plan(u, board, soc):
     for name in ('NATIVE_UFS','NATIVE_ADRENO','OWNER_DATA_MOUNT','ARM64_16K_PAGES'):
         need(flags['XNU_'+name]=='0', name)
     check_native(ctx.board,flags)
+    if not records_only:
+        check_aes_inputs(u)
     kernel.archive_plan(ctx)
     print('NX729J / SM8550 / iPhone10,6 / iOS 16.5 (20F66) / arm64 /',env['UNIXNU_XNU_TAG'])
     need((board/'package/prelink20.py').read_bytes()==(HERE/'prelink20.py').read_bytes(),'prelink tool drift')
@@ -219,7 +233,7 @@ def diagnose_prelink(u):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('action',choices=['stage','check','output','diagnose','cache','prelink','prelink-failure'])
+    p.add_argument('action',choices=['records','stage','check','output','diagnose','cache','prelink','prelink-failure'])
     p.add_argument('--unixnu',type=Path,required=True)
     p.add_argument('--board',type=Path,required=True)
     p.add_argument('--soc',type=Path)
@@ -229,6 +243,8 @@ if __name__ == '__main__':
     if args.action == 'stage':
         stage_probe(u,board)
         stage_cpu(u,board)
+    elif args.action == 'records':
+        check_plan(u,board,args.soc,records_only=True)
     elif args.action == 'check':
         check_plan(u,board,args.soc)
     elif args.action == 'cache':
