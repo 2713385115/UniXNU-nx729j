@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   native:
@@ -128,6 +129,40 @@ jobs:
             echo "XNU_EXTRA_CFLAGS=-Wno-reserved-identifier -Wno-pre-c11-compat -Wno-missing-designated-field-initializers -Wno-suggest-override -Wno-unnecessary-virtual-specifier -Wno-suggest-destructor-override -Wno-ms-bitfield-padding -DXNU_QCOM_USB_DEBUG=1 -I$mod/include"
             echo "XNU_EXTRA_LD_ARCHIVES=-Wl,-force_load,$out/libQcomXnuUsbDebug.a"
           } >> "$GITHUB_ENV"
+      - name: R7U stage owner root policies and enable arm64 storage build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -rf roots
+          gh run download 52099624486 -R 2713385115/UniXNU-nx729j -n nx729j-r7u-root-policy -D roots
+          mkdir -p UniXNU/scripts/policies/20F66/OS UniXNU/scripts/policies/20F66/SystemOS
+          cp roots/OS/manifest.bin roots/OS/trusted-key.bin roots/OS/verification.json UniXNU/scripts/policies/20F66/OS/
+          cp roots/SystemOS/manifest.bin roots/SystemOS/trusted-key.bin roots/SystemOS/verification.json UniXNU/scripts/policies/20F66/SystemOS/
+          python3 - <<'PY'
+          import json, os, pathlib
+          o=json.loads(pathlib.Path('roots/OS/manifest.json').read_text())
+          s=json.loads(pathlib.Path('roots/SystemOS/manifest.json').read_text())
+          with pathlib.Path(os.environ['GITHUB_ENV']).open('a') as f:
+              f.write('UNIXNU_ROOT_OS_SHA256='+o['image_sha256']+'\n')
+              f.write('UNIXNU_ROOT_OS_UUID='+o['volume_uuid']+'\n')
+              f.write('UNIXNU_ROOT_SYSTEMOS_SHA256='+s['image_sha256']+'\n')
+              f.write('UNIXNU_ROOT_SYSTEMOS_UUID='+s['volume_uuid']+'\n')
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          d=Path('UniXNU/scripts/build-arm-driver.py')
+          s=d.read_text(); old="if identifier == 'ShengUfs' and ARCH == 'arm64e':"
+          assert s.count(old)==1
+          d.write_text(s.replace(old,"if identifier == 'ShengUfs':"))
+          p=Path('UniXNU/scripts/build-sheng-source-storage.py'); s=p.read_text()
+          old="    if os.environ.get('UNIXNU_XNU_ARCH', 'arm64e') != 'arm64e':\n        parser.error('This adapter requires an arm64e iPadOS profile')\n    os.environ['UNIXNU_XNU_ARCH'] = 'arm64e'\n    if int(os.environ.get('UNIXNU_IOS_VERSION', '0').split('.')[0]) < 26:\n        parser.error('This adapter requires iPadOS 26 or later')\n"
+          assert s.count(old)==1, 'arm guard drift'
+          s=s.replace(old,"    if os.environ.get('UNIXNU_XNU_ARCH') != 'arm64':\n        parser.error('R7U adapter requires arm64')\n")
+          assert s.count('7edb88fbae296fb7c8ce2f64e115e116e566d51c')==1
+          s=s.replace('7edb88fbae296fb7c8ce2f64e115e116e566d51c','e45fbe30a7879e0b16e26dddb78538f1b00e0bff')
+          p.write_text(s)
+          PY
       - name: Compile native XNU 8796.121.2 for arm64
         id: compile
         run: |
