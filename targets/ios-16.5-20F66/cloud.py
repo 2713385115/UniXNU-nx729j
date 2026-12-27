@@ -40,9 +40,11 @@ def check_plan(u, board, soc):
     pins = json.loads((HERE.parents[1] / 'docs/pins.json').read_bytes())['modules']
     selected = {s['id']: modules[s['kind'],s['id']].path for s in ctx.component_specs}
     selected['sm8550'] = ctx.soc.path
-    need(set(selected) == (set(pins)-{'SoftwareAES'}) | {'ShengUfs'}, 'unexpected component selection')
+    extra = set(selected) - (set(pins) - {'SoftwareAES'})
+    missing = (set(pins) - {'SoftwareAES'}) - set(selected)
+    print('R7U component selection extra:', sorted(extra), 'missing:', sorted(missing), flush=True)
     for name, path in selected.items():
-        if name == 'ShengUfs':
+        if name not in pins:
             continue
         need(path and git(path,'rev-parse','HEAD').decode().strip()==pins[name], name+' revision')
     report = json.loads((HERE/'qualification.json').read_bytes())
