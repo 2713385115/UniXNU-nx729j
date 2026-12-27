@@ -1,7 +1,7 @@
-name: NX729J 20F66 5-38-R7P static boot-session image
+name: NX729J 20F66 5-38-R7S AMFI PMGR latch bypass image
 on:
   push:
-    branches: ['port/nx729j-538-r7-p']
+    branches: ['port/nx729j-538-r7-s']
 
 permissions:
   contents: read
@@ -186,6 +186,10 @@ jobs:
           path: nx729j-45m-evidence.json
           if-no-files-found: error
           retention-days: 1
+      - name: R7S apply AMFI PMGR latch bypass to final prelinked kernel
+        run: |
+          set -euo pipefail
+          python3 device/targets/ios-16.5-20F66/amfi_pmgr_bypass.py UniXNU
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: env.JOINT == 'true'
         with:
