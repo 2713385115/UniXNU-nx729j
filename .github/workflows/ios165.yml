@@ -169,6 +169,8 @@ jobs:
           curl -fsSL --retry 3 https://raw.githubusercontent.com/UniXNU/UniXNU-sheng/4cc1f37b9bced1ab70f0079b0ad212f45c7523c2/package/BootLog.c -o UniXNU/package/BootLog.c
           curl -fsSL --retry 3 https://raw.githubusercontent.com/UniXNU/UniXNU-sheng/4cc1f37b9bced1ab70f0079b0ad212f45c7523c2/package/SourceStorage.cpp -o UniXNU/package/SourceStorage.cpp
           for f in SourceRootPolicies.cpp SourceRootBinding.cpp BootReset.c; do curl -fsSL --retry 3 "https://raw.githubusercontent.com/UniXNU/UniXNU-sheng/4cc1f37b9bced1ab70f0079b0ad212f45c7523c2/package/$f" -o "UniXNU/package/$f"; done
+          git -C UniXNU submodule update --init --depth 1 drivers/RamBlock
+          test -f UniXNU/drivers/RamBlock/NativeRamBlock.cpp
           wc -c UniXNU/package/BootLog.c UniXNU/package/SourceStorage.cpp UniXNU/package/SourceRootPolicies.cpp UniXNU/package/SourceRootBinding.cpp UniXNU/package/BootReset.c
       - name: R7U expose LLVM 22 llvm-objcopy without replacing Xcode clang
         run: |
