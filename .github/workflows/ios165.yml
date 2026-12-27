@@ -177,7 +177,7 @@ jobs:
           src = driver.read_bytes()
           flag = '-Wno-unnecessary-virtual-specifier'
           item = ("'" + flag + "', ").encode()
-          if (driver.is_symlink() or sha256(src).hexdigest() != 'bf3cbcf7de988a611f43994f2ef39805fa90ded9aebcb4f27e5348a301863fd5'
+          if (driver.is_symlink() or sha256(src).hexdigest() != '2c19950ba96becbe3dd919be9b5e6a181ad25e0e5ef86ea736e6bd18dd38d791'
                   or src.count(item) != 1):
               raise SystemExit('unexpected UniXNU driver builder')
           cmd = ['xcrun', '--sdk', 'iphoneos', 'clang++', '-target', 'arm64-apple-ios16.5',
