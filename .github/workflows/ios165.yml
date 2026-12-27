@@ -1,7 +1,7 @@
-name: NX729J 20F66 5-38-R7S AMFI PMGR latch bypass image
+name: NX729J 20F66 5-38-R7U UFS storage integration image
 on:
   push:
-    branches: ['port/nx729j-538-r7-s']
+    branches: ['port/nx729j-538-r7-u']
 
 permissions:
   contents: read

@@ -18,6 +18,7 @@ include = [
     "ArmDTPlatform",
     "ArmCpu",
     "SoftwareAES",
+    "ShengUfs",
     "XnuPrelink",
     "DarwinBoot",
 ]
@@ -94,6 +95,7 @@ kernel_args = [
     "-v",
     "serial=3",
     "cpus=1",
+    "native-ufs-root=1",
 ]
 
 [payload.adt]
