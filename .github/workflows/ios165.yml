@@ -170,6 +170,19 @@ jobs:
           curl -fsSL --retry 3 https://raw.githubusercontent.com/UniXNU/UniXNU-sheng/4cc1f37b9bced1ab70f0079b0ad212f45c7523c2/package/SourceStorage.cpp -o UniXNU/package/SourceStorage.cpp
           for f in SourceRootPolicies.cpp SourceRootBinding.cpp BootReset.c; do curl -fsSL --retry 3 "https://raw.githubusercontent.com/UniXNU/UniXNU-sheng/4cc1f37b9bced1ab70f0079b0ad212f45c7523c2/package/$f" -o "UniXNU/package/$f"; done
           wc -c UniXNU/package/BootLog.c UniXNU/package/SourceStorage.cpp UniXNU/package/SourceRootPolicies.cpp UniXNU/package/SourceRootBinding.cpp UniXNU/package/BootReset.c
+      - name: R7U expose LLVM 22 llvm-objcopy without replacing Xcode clang
+        run: |
+          set -euo pipefail
+          tool=/opt/homebrew/opt/llvm@22/bin/llvm-objcopy
+          test -x "$tool"
+          "$tool" --version
+          dir="$RUNNER_TEMP/nx-r7u-objcopy"
+          rm -rf "$dir"
+          mkdir -p "$dir"
+          ln -s "$tool" "$dir/llvm-objcopy"
+          echo "$dir" >> "$GITHUB_PATH"
+          clang++ --version | head -1
+          "$dir/llvm-objcopy" --version | head -1
       - name: Compile native XNU 8796.121.2 for arm64
         id: compile
         run: |
