@@ -84,10 +84,13 @@ jobs:
         run: |
           set -euo pipefail
           python3 UniXNU/scripts/porting-record.py check --device device || echo "R7U: defer porting-record documentation check for unregistered new components"
-          for path in drivers/ArmCpu drivers/ArmDTPlatform drivers/DarwinBoot drivers/SoftwareAES kits/XnuPrelink; do
+          for path in drivers/ArmCpu drivers/ArmDTPlatform drivers/DarwinBoot drivers/SoftwareAES drivers/VirtioMmioBlock kits/VerifiedRoot kits/XnuPrelink; do
             git -C UniXNU config --add submodule.active "$path"
           done
           git -C UniXNU submodule update --init --recursive
+          for src in drivers/VirtioMmioBlock/{NativeVirtioBlock.cpp,VerifiedBlockPolicy.h} kits/VerifiedRoot/{src/verified_root.c,adapters/xnu_crypto.c}; do
+            test -s "UniXNU/$src" || { echo "::error::Missing UFS dependency: $src"; exit 1; }
+          done
           python3 device/targets/ios-16.5-20F66/cloud.py stage --unixnu UniXNU --board probe
           python3 UniXNU/unixnu defconfig nx729j_defconfig -D probe --os ios-16.5-20F66
           python3 device/targets/ios-16.5-20F66/cloud.py check --unixnu UniXNU --board probe
@@ -457,10 +460,13 @@ jobs:
         run: |
           set -euo pipefail
           python3 UniXNU/scripts/porting-record.py check --device device || echo "R7U: defer porting-record documentation check for unregistered new components"
-          for path in drivers/ArmCpu drivers/ArmDTPlatform drivers/DarwinBoot drivers/SoftwareAES kits/XnuPrelink; do
+          for path in drivers/ArmCpu drivers/ArmDTPlatform drivers/DarwinBoot drivers/SoftwareAES drivers/VirtioMmioBlock kits/VerifiedRoot kits/XnuPrelink; do
             git -C UniXNU config --add submodule.active "$path"
           done
           git -C UniXNU submodule update --init --recursive
+          for src in drivers/VirtioMmioBlock/{NativeVirtioBlock.cpp,VerifiedBlockPolicy.h} kits/VerifiedRoot/{src/verified_root.c,adapters/xnu_crypto.c}; do
+            test -s "UniXNU/$src" || { echo "::error::Missing UFS dependency: $src"; exit 1; }
+          done
           python3 device/targets/ios-16.5-20F66/cloud.py stage --unixnu UniXNU --board probe
           python3 UniXNU/unixnu defconfig nx729j_defconfig -D probe --os ios-16.5-20F66
           python3 device/targets/ios-16.5-20F66/cloud.py check --unixnu UniXNU --board probe
