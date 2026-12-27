@@ -84,9 +84,11 @@ jobs:
       - name: R7U include RamBlock in board components
         run: |
           set -euo pipefail
+          git -C UniXNU submodule update --init --depth 1 drivers/RamBlock
+          test -f UniXNU/drivers/RamBlock/NativeRamBlock.cpp
           python3 - <<'PY'
           from pathlib import Path
-          p=Path('board.toml'); s=p.read_text()
+          p=Path('device/board.toml'); s=p.read_text()
           old='    "ShengUfs",\n'
           assert s.count(old)==1, 'ShengUfs include anchor drift'
           if '"RamBlock",' not in s:
