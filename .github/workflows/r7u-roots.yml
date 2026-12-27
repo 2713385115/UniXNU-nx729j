@@ -54,8 +54,8 @@ jobs:
           import json, hashlib, pathlib
           u=json.load(open('out/uuids.json'))
           for n,f in (('OS','os.dmg'),('SystemOS','systemos.dmg')):
-              b=pathlib.Path('out',f).read_bytes(); r=json.load(open('out',n,'manifest.json'))
-              o=json.load(open('out',n,'verification.json'))
+              b=pathlib.Path('out',f).read_bytes(); r=json.load(open(pathlib.Path('out')/n/'manifest.json'))
+              o=json.load(open(pathlib.Path('out')/n/'verification.json'))
               assert r['image_sha256']==hashlib.sha256(b).hexdigest()==o['image_sha256']
               assert r['volume_uuid']==o['volume_uuid']==u[n]['uuid'].upper()
               print(n, 'sha256', r['image_sha256'], 'uuid', r['volume_uuid'], 'blocks', o['blocks_verified'])
