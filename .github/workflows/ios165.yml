@@ -81,6 +81,18 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install 'kconfiglib==14.1.0' tomli-w zstandard
+      - name: R7U include RamBlock in board components
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('board.toml'); s=p.read_text()
+          old='    "ShengUfs",\n'
+          assert s.count(old)==1, 'ShengUfs include anchor drift'
+          if '"RamBlock",' not in s:
+              p.write_text(s.replace(old, old+'    "RamBlock",\n', 1))
+          print([l for l in p.read_text().splitlines() if 'RamBlock' in l or 'ShengUfs' in l])
+          PY
       - name: Stage isolated iPhone X profile
         run: |
           set -euo pipefail
