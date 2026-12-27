@@ -18,10 +18,10 @@ jobs:
           mkdir -p work/osroot work/sysroot out/OS out/SystemOS
           echo 'NX729J OS root volume (R7U)' > work/osroot/README
           echo 'NX729J SystemOS root volume (R7U)' > work/sysroot/README
-          hdiutil create -size 16m -fs APFS -volname OS -layout NONE -srcfolder work/osroot -format UDRW out/os.img
-          hdiutil create -size 16m -fs APFS -volname SystemOS -layout NONE -srcfolder work/sysroot -format UDRW out/systemos.img
-          hdiutil attach -nobrowse -readonly out/os.img
-          hdiutil attach -nobrowse -readonly out/systemos.img
+          hdiutil create -size 16m -fs APFS -volname OS -layout NONE -srcfolder work/osroot -format UDRW out/os.dmg
+          hdiutil create -size 16m -fs APFS -volname SystemOS -layout NONE -srcfolder work/sysroot -format UDRW out/systemos.dmg
+          hdiutil attach -nobrowse -readonly out/os.dmg
+          hdiutil attach -nobrowse -readonly out/systemos.dmg
           sleep 2
           diskutil info /Volumes/OS | grep -E 'Volume Name|Volume UUID|Device Identifier' || true
           diskutil info /Volumes/SystemOS | grep -E 'Volume Name|Volume UUID|Device Identifier' || true
@@ -36,7 +36,7 @@ jobs:
           PY
           hdiutil detach /Volumes/OS
           hdiutil detach /Volumes/SystemOS
-          shasum -a 256 out/os.img out/systemos.img
+          shasum -a 256 out/os.dmg out/systemos.dmg
       - name: Sign root policies and verify with C provider
         run: |
           set -euo pipefail
@@ -44,16 +44,16 @@ jobs:
           openssl rsa -in work/owner.key -pubout -out work/owner.pub
           UUID_OS=$(python3 -c "import json;print(json.load(open('out/uuids.json'))['OS']['uuid'])")
           UUID_SYS=$(python3 -c "import json;print(json.load(open('out/uuids.json'))['SystemOS']['uuid'])")
-          python3 vr/tools/manifest.py --image out/os.img --private-key work/owner.key --public-key work/owner.pub --volume-uuid "$UUID_OS" --generation 1 --output out/OS
-          python3 vr/tools/manifest.py --image out/systemos.img --private-key work/owner.key --public-key work/owner.pub --volume-uuid "$UUID_SYS" --generation 1 --output out/SystemOS
+          python3 vr/tools/manifest.py --image out/os.dmg --private-key work/owner.key --public-key work/owner.pub --volume-uuid "$UUID_OS" --generation 1 --output out/OS
+          python3 vr/tools/manifest.py --image out/systemos.dmg --private-key work/owner.key --public-key work/owner.pub --volume-uuid "$UUID_SYS" --generation 1 --output out/SystemOS
           OPENSSL=$(brew --prefix openssl)
           clang -shared -fPIC -I vr/include -I "$OPENSSL/include" vr/src/verified_root.c vr/tests/openssl_provider.c -L "$OPENSSL/lib" -lcrypto -o work/libverifyroot.dylib
-          python3 vr/tools/verify_image.py --library work/libverifyroot.dylib --manifest out/OS/manifest.bin --trusted-key out/OS/trusted-key.bin --image out/os.img --volume-uuid "$UUID_OS" --minimum-generation 1 --output out/OS/verification.json
-          python3 vr/tools/verify_image.py --library work/libverifyroot.dylib --manifest out/SystemOS/manifest.bin --trusted-key out/SystemOS/trusted-key.bin --image out/systemos.img --volume-uuid "$UUID_SYS" --minimum-generation 1 --output out/SystemOS/verification.json
+          python3 vr/tools/verify_image.py --library work/libverifyroot.dylib --manifest out/OS/manifest.bin --trusted-key out/OS/trusted-key.bin --image out/os.dmg --volume-uuid "$UUID_OS" --minimum-generation 1 --output out/OS/verification.json
+          python3 vr/tools/verify_image.py --library work/libverifyroot.dylib --manifest out/SystemOS/manifest.bin --trusted-key out/SystemOS/trusted-key.bin --image out/systemos.dmg --volume-uuid "$UUID_SYS" --minimum-generation 1 --output out/SystemOS/verification.json
           python3 - <<'PY'
           import json, hashlib, pathlib
           u=json.load(open('out/uuids.json'))
-          for n,f in (('OS','os.img'),('SystemOS','systemos.img')):
+          for n,f in (('OS','os.dmg'),('SystemOS','systemos.dmg')):
               b=pathlib.Path('out',f).read_bytes(); r=json.load(open('out',n,'manifest.json'))
               o=json.load(open('out',n,'verification.json'))
               assert r['image_sha256']==hashlib.sha256(b).hexdigest()==o['image_sha256']
