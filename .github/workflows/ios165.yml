@@ -163,11 +163,12 @@ jobs:
           s=s.replace('7edb88fbae296fb7c8ce2f64e115e116e566d51c','e45fbe30a7879e0b16e26dddb78538f1b00e0bff')
           p.write_text(s)
           PY
-      - name: R7U fetch official BootLog.c for source storage
+      - name: R7U fetch official BootLog.c and SourceStorage.cpp for source storage
         run: |
           set -euo pipefail
           curl -fsSL --retry 3 https://raw.githubusercontent.com/UniXNU/UniXNU-sheng/4cc1f37b9bced1ab70f0079b0ad212f45c7523c2/package/BootLog.c -o UniXNU/package/BootLog.c
-          wc -c UniXNU/package/BootLog.c
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/UniXNU/UniXNU-sheng/4cc1f37b9bced1ab70f0079b0ad212f45c7523c2/package/SourceStorage.cpp -o UniXNU/package/SourceStorage.cpp
+          wc -c UniXNU/package/BootLog.c UniXNU/package/SourceStorage.cpp
       - name: Compile native XNU 8796.121.2 for arm64
         id: compile
         run: |
