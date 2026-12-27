@@ -1,7 +1,7 @@
-name: NX729J 20F66 5-38-R7B SecureDT handoff metadata
+name: NX729J 20F66 5-38-R7P static boot-session image
 on:
   push:
-    branches: ['port/nx729j-538-r7b']
+    branches: ['port/nx729j-538-r7-p']
 
 permissions:
   contents: read

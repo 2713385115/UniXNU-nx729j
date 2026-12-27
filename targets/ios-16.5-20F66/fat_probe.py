@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import tomllib
 
-from verify import need, read_apple, check_image4_method
+from verify import need, read_apple, check_generated
 
 ARGS = ['-v', 'serial=0', 'cpus=1', 'qcom-usb-debug=1']
 MIB = 64
@@ -46,22 +46,27 @@ def validate(files, record, kernel, tree, trust):
     need(sha(adt) == record['adt_sha256'], 'FAT ADT digest')
     expected, actual = read_apple(tree), read_apple(adt)
     for decoded in (expected, actual):
-        check_image4_method(decoded)
-        need(len(decoded['/device-tree/chosen'].pop('random-seed')) == 256, 'FAT seed')
+        check_generated(decoded)
+        seed=decoded['/device-tree/chosen'].pop('random-seed', b'')
+        need(len(seed)==256 and any(seed), 'FAT seed')
     need(actual == expected, 'FAT ADT mismatch')
     return adt
 
 
-def build(ctx, tmp, kernel, tree, trust):
-    from unixnu import payload
+def prepare_payload(board,trust):
     check_trust_bundle(trust)
-    # Only the in-memory, isolated 20F66 context. Keep all upstream checks.
-    need(ctx.board['board']['os_profile'] == 'ios-16.5-20F66' and
-         ctx.board['payload'] == {'adt': {'chip_id': '207'}}, 'unexpected payload defaults')
-    ctx.board['payload'].update(size_mib=MIB, volume='NX729JTEST', loader='firmware',
-                                title='NX729J 20F66 host test', kernel_args=ARGS,
-                                trust_cache_sha256=[TRUST_BUNDLE_SHA256])
-    ctx.args.unique_chip_id = '1'
+    spec=board['payload']
+    need(board['board']['os_profile']=='ios-16.5-20F66' and
+         spec == {'adt':{'chip_id':'207'},'trust_cache_sha256':[sha(trust)]},
+         '20F66 profile or trust cache pin mismatch')
+    spec.update(size_mib=MIB, volume='NX729JTEST', loader='firmware',
+                title='NX729J 20F66 host test', kernel_args=ARGS)
+
+
+def build(ctx, tmp, kernel, tree, trust, *, identity):
+    from unixnu import payload
+    prepare_payload(ctx.board,trust)
+    ctx.args.unique_chip_id = identity
     ctx.args.trust_cache = str(tmp/'original.trustcache')
     need(Path(ctx.args.trust_cache).read_bytes() == trust, 'trust input')
     payload.begin_build(ctx)

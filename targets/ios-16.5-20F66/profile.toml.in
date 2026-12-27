@@ -78,6 +78,11 @@ kernel_member = "kernelcache.release.iphone10b"
 device_tree_member = "Firmware/all_flash/DeviceTree.d221ap.im4p"
 os_member = "096-04088-077.dmg"
 
+# Reviewed D221AP 20F66 bundle (StaticTrustCache + Cryptex1,SystemTrustCache).
+# File integrity only; never a session policy or boot manifest.
+[payload]
+trust_cache_sha256 = ["d29198a360894248df37b1aab9c470596903048c7333c732e7d7a7f251dbbd5c"]
+
 [adt.root.string]
 model = "iPhone10,6"
 target-type = "D221"
@@ -85,7 +90,31 @@ compatible = "D221AP"
 
 # Match the manifest-verified D221AP 20F66 DeviceTree. OS input, not board data.
 [adt.chosen.string]
+osenvironment = "main"
 crypto-hash-method = "sha2-384"
+
+# NX729J AppleImage4 bring-up bypass: static boot-session inputs.
+# Reproduces xwsjjctz/UniXNU-NX769J os-profiles/ios-16.5-20F66/profile.toml
+# at commit 7d046fd19cb110eb4eb5c8f6ab669f04bbae7bee (NX769J reference).
+# These are fixed non-Apple bring-up values, NOT an Apple signed manifest.
+[adt.chosen.bytes]
+"boot-manifest-hash" = "0e85ab6bedc8fda6245581102ead004aa77adfe532b118f79447d35705f4c4f782fb5b31bf5711046946f9ecd855b1d1"
+
+[adt.chosen.u32]
+"certificate-production-status" = 0
+"effective-production-status-ap" = 0
+"certificate-security-mode" = 1
+"effective-security-mode-sep" = 1
+"mix-n-match-prevention-status" = 0
+"effective-security-mode-ap" = 1
+"internal-use-only-unit" = 0
+"research-enabled" = 0
+"engineering-use-only-unit" = 0
+"factory-prerelease-global-trust" = 0
+"amfi-only-platform-code" = 1
+
+[adt.chosen."manifest-properties".bytes]
+"BNCH" = "e5f693081a58c4714d8902699c8b04033fab693624a8f455319887322de2eaec0d5fac2e84f98fe9a311e045000fd1ba"
 
 [adt.product.string]
 product-name = "iPhone X"
@@ -97,3 +126,7 @@ artwork-display-gamut = "P3"
 [adt.product.u32]
 artwork-scale-factor = 3
 artwork-device-subtype = 2436
+
+# Normal OS tuning, not a trusted session credential.
+[adt.defaults.u32]
+"kern.maxvnodes" = 10000

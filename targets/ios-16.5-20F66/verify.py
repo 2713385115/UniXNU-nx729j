@@ -265,6 +265,96 @@ def check_panic_adt(tree):
          'unexpected panic memory size')
 
 
+def check_generated(tree):
+    # The IPSW template is not the generated normal-boot tree.
+    check_image4_method(tree)
+    chosen=tree['/device-tree/chosen']
+    need(chosen.get('osenvironment')==b'main\0','missing normal OS environment')
+    need(tree.get('/device-tree/defaults',{}).get('kern.maxvnodes')==struct.pack('<I',10000),
+         'missing or malformed defaults.kern.maxvnodes')
+
+SESSION_U32 = ('mix-n-match-prevention-status', 'certificate-production-status', 'effective-production-status-ap', 'certificate-security-mode', 'effective-security-mode-sep', 'effective-security-mode-ap', 'internal-use-only-unit', 'research-enabled', 'engineering-use-only-unit', 'factory-prerelease-global-trust', 'amfi-only-platform-code')
+CH = '/device-tree/chosen'
+MP = CH + '/manifest-properties'
+WIDTHS = {(CH,k):4 for k in SESSION_U32}
+WIDTHS.update({(CH,'boot-manifest-hash'):48,(MP,'BNCH'):48})
+# NX729J static development bring-up session.  Reproduces the fixed
+# boot-session inputs of xwsjjctz/UniXNU-NX769J ios-16.5-20F66 (commit
+# 7d046fd19cb110eb4eb5c8f6ab669f04bbae7bee), which supplies fixed values
+# because its non-Apple boot has no signed manifest chain.  This is a
+# deliberate development bypass, not an authenticated Apple session.
+STATIC_DEV_UNIQUE_CHIP_ID_HEX = '1'
+
+
+class StaticSession:
+    __slots__ = ('unique_chip_id_hex', 'fields')
+
+    def __init__(self, fields):
+        self.unique_chip_id_hex = STATIC_DEV_UNIQUE_CHIP_ID_HEX
+        self.fields = fields
+
+
+def _static_profile_fields(board):
+    chosen = board.get('adt', {}).get('chosen', {})
+    fields = {}
+    for (path, key), width in WIDTHS.items():
+        table = chosen if path == CH else chosen.get('manifest-properties', {})
+        found = []
+        for kind in ('u32', 'bytes'):
+            values = table.get(kind, {})
+            if isinstance(values, dict) and key in values:
+                found.append((kind, values[key]))
+        need(len(found) == 1, 'missing or ambiguous static session field: ' + key)
+        kind, value = found[0]
+        if kind == 'u32':
+            need(type(value) is int and 0 <= value < (1 << 32),
+                 'invalid static u32: ' + key)
+            raw = struct.pack('<I', value)
+        else:
+            need(type(value) is str, 'invalid static bytes: ' + key)
+            try:
+                raw = bytes.fromhex(value)
+            except ValueError as exc:
+                raise ValueError('invalid static bytes: ' + key) from exc
+        need(len(raw) == width, 'bad static session width: ' + key)
+        fields[path, key] = raw
+    return fields
+
+
+def session_fields(tree):
+    check_generated(tree)
+    fields = {}
+    for (path,key),width in WIDTHS.items():
+        val = tree.get(path,{}).get(key)
+        if val is None:
+            need(key not in ('mix-n-match-prevention-status','boot-manifest-hash','BNCH'),
+                 'missing session input: '+key)
+            continue
+        need(type(val) is bytes and len(val)==width,'bad session width: '+key)
+        fields[path,key] = val
+    return fields
+
+
+def begin_session(board, kernel):
+    from copy import deepcopy
+    need(type(kernel) is bytes and bool(kernel), 'missing kernel for static session')
+    cfg = deepcopy(board)
+    need('manifest_properties' not in cfg.get('adt', {}), 'ambiguous manifest alias')
+    need('manifest-properties' in cfg.get('adt', {}).get('chosen', {}),
+         'static manifest-properties profile missing')
+    fields = _static_profile_fields(cfg)
+    return cfg, StaticSession(fields)
+
+
+def require_session(tree, *, session=None, adt=None, kernel=None, cache=None):
+    fields = session_fields(tree)
+    need(type(session) is StaticSession, 'no static development session')
+    need(all(type(x) is bytes and x for x in (adt, kernel, cache)), 'missing final payload')
+    need(tree == read_apple(adt) and fields == dict(session.fields), 'session handoff mismatch')
+    need(tree[CH].get('unique-chip-id') == struct.pack('<Q', int(session.unique_chip_id_hex, 16)),
+         'session device mismatch')
+
+
 def check_image4_method(tree):
     """20F66 expects an exact NUL-terminated string, not a prefix or padded value."""
     name = 'crypto-hash-method'
@@ -292,11 +382,11 @@ def read_apple(tree):
             name,size=struct.unpack('<32sI',take(36))
             name=name.split(b'\0',1)[0].decode()
             size&=0x7fffffff
-            if name == 'crypto-hash-method':
-                need(name not in props, 'duplicate crypto-hash-method')
+            need(name not in props, 'duplicate ADT property: '+name)
             props[name]=take(size)
             take((-size)%4)
         path=parent+'/'+props.get('name',b'?').split(b'\0',1)[0].decode()
+        need(path not in nodes,'duplicate ADT node: '+path)
         nodes[path]=props
         for i in range(k):walk(path,depth+1)
     walk('',0)
@@ -320,7 +410,7 @@ def check_tree(manifest, image, hardware, board):
     # OS identity from the selected IPSW, I/O solely from NX729J. No deployable ADT is written.
     fixture=devicetree.generate(hardware,board,unique_chip_id='1')
     tree=read_apple(fixture)
-    check_image4_method(tree)
+    check_generated(tree)
     chosen=tree['/device-tree/chosen']
     need(chosen['chip-id']==struct.pack('<I',519) and 'root-matching' not in chosen,'stale ADT')
     root=tree['/device-tree']

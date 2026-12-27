@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import check_fv
 from cloud import OS, check_prelink
-from verify import CONFIG, HERE, Q, git, need, read_apple, volume_manifest, check_panic_adt, check_image4_method
+from verify import CONFIG, HERE, Q, git, need, read_apple, volume_manifest, check_panic_adt, check_generated, require_session, begin_session
 
 CACHES = ('StaticTrustCache', 'Cryptex1,SystemTrustCache')
 
@@ -57,14 +57,14 @@ def fetch(u, tmp):
         source.stream.close()
 
 
-def tree_input(ctx):
+def tree_input(ctx, *, identity='1'):
     from unixnu import devicetree
     dtb = devicetree.compile_hardware(ctx)
     expected = json.loads((HERE.parents[1]/'docs/host.json').read_bytes())['dtb_sha256']
     need(hashlib.sha256(dtb.read_bytes()).hexdigest() == expected, 'hardware DTB digest')
     # Synthetic seed, no mount target, no Data ramdisk.
-    plain = devicetree.generate(dtb, ctx.board, unique_chip_id='1')
-    adt = devicetree.generate(dtb, ctx.board, unique_chip_id='1', trust=True)
+    plain = devicetree.generate(dtb, ctx.board, unique_chip_id=identity)
+    adt = devicetree.generate(dtb, ctx.board, unique_chip_id=identity, trust=True)
     tree = read_apple(adt)
     root = '/device-tree'
     need(tree[root]['model'] == b'iPhone10,6\0' and
@@ -76,7 +76,7 @@ def tree_input(ctx):
     # Ignore only fresh entropy in decoded comparison copies; do not change either ADT.
     for decoded in (tree, baseline):
         check_panic_adt(decoded)
-        check_image4_method(decoded)
+        check_generated(decoded)
         need(len(decoded[root+'/chosen'].pop('random-seed')) == 256, 'ADT seed length')
     need(mm.pop('TrustCache') == bytes(16) and tree == baseline, 'unexpected ADT delta')
     return adt, plain
@@ -207,7 +207,17 @@ def main(u, board, fw, *, fat=False, stage3=False, entry=False, mmu6=False, vm9=
     fv = fw/'Build/nx729jPkg/DEBUG_CLANGPDB/FV'
     check_fv.check((fv/'SILICIUM_UEFI.fd').read_bytes(), (fv/'FVMAIN.Fv').read_bytes())
     image = (ctx.work/'kernel/kernel.macho').read_bytes()
-    tree, plain = tree_input(ctx)
+    source_image = image
+    identity = '1'
+    session = None
+    if stage3:
+        need(fat,'stage3 requires prior FAT verification')
+        ctx.board,session = begin_session(ctx.board,image)
+        identity = session.unique_chip_id_hex
+        need(isinstance(identity,str) and 1<=len(identity)<=16 and
+             all(c in '0123456789abcdefABCDEF' for c in identity) and int(identity,16)>0,
+             'invalid static development identity')
+    tree, plain = tree_input(ctx,identity=identity)
     with tempfile.TemporaryDirectory() as temp:
         tmp = Path(temp)
         cache = fetch(u,tmp)
@@ -215,11 +225,13 @@ def main(u, board, fw, *, fat=False, stage3=False, entry=False, mmu6=False, vm9=
         print(f'::notice::NX729J 20F66: ADT={len(tree)} original trust bundle={len(cache)}; no ramdisk or device')
         if fat:
             import fat_probe
-            tree = fat_probe.build(ctx,tmp,image,tree,cache)
+            tree = fat_probe.build(ctx,tmp,image,tree,cache,identity=identity)
         diagnostic = None
         if entry:
             from entry_probe import instrument
             image, diagnostic = instrument(u,tmp,image,mmu6=mmu6,vm9=vm9,pe12=pe12,serial9=serial9,console9=console9)
+        if stage3:
+            need(image == source_image, 'instrumentation changed authenticated Mach-O; prepare final kernel before session')
         import r4_driver
         staged = u.parent/'R4DarwinBoot'
         need((ctx.tree/'drivers/DarwinBoot').resolve(strict=True) == staged.resolve(strict=True), 'R4 build link')
@@ -227,6 +239,7 @@ def main(u, board, fw, *, fat=False, stage3=False, entry=False, mmu6=False, vm9=
         r4_driver.verify_fv((fv/'FVMAIN.Fv').read_bytes())
         probe(driver,tmp,image,tree,plain,cache)
         if stage3:
+            require_session(read_apple(tree),session=session,adt=tree,kernel=image,cache=cache)
             need(fat, 'stage3 requires prior FAT verification')
             from stage3 import export
             export(ctx,fw,tmp,image,tree,cache,diagnostic=diagnostic)

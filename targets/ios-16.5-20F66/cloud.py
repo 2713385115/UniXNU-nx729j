@@ -11,6 +11,24 @@ from verify import CONFIG, HERE, Q, git, need, stage_probe, stage_cpu, check_nat
 OS = 'ios-16.5-20F66'
 
 
+def install_20f66_generator(u):
+    # Only touch the pinned disposable checkout used by the device CI stage.
+    import hashlib
+    path = u/'scripts/unixnu/devicetree.py'
+    need(not path.is_symlink() and path.resolve().is_relative_to(u.resolve()), 'generator path')
+    src = path.read_text(encoding='utf8')
+    digest = lambda s: hashlib.sha256(s.encode()).hexdigest()
+    if digest(src) == 'cdddda2890e4b8ef53b5fb0c5a92446dbfe5844f0527edfcdd92a3969942f144':
+        return
+    need(digest(src) == '7dff66a152ee856d02b68e0cfc72638d9ff9f591006c84c700d34bb71ac7674d', 'unreviewed UniXNU ADT generator')
+    patched = src.replace("    children = [node('chosen', chosen, [node('memory-map', mappings), node('manifest-properties'), *chosen_children])]\n", "    if 'manifest-properties' not in chosen_table:\n        chosen_children.insert(0, node('manifest-properties'))\n    children = [node('chosen', chosen, [node('memory-map', mappings), *chosen_children])]\n")
+    need(digest(patched) == 'cdddda2890e4b8ef53b5fb0c5a92446dbfe5844f0527edfcdd92a3969942f144', '20F66 generator patch failed')
+    tmp = path.with_suffix('.r7n.tmp')
+    with tmp.open('x', encoding='utf8', newline='\n') as f:
+        f.write(patched)
+    tmp.replace(path)
+
+
 def check_plan(u, board, soc):
     sys.path.insert(0, str(u / 'scripts'))
     from unixnu import cli, feeds, kernel, patches
@@ -228,6 +246,7 @@ if __name__ == '__main__':
     need(git(u,'rev-parse','HEAD').decode().strip()==Q['unixnu_revision'],'UniXNU revision')
     if args.action == 'stage':
         stage_probe(u,board)
+        install_20f66_generator(u)
         stage_cpu(u,board)
     elif args.action == 'check':
         check_plan(u,board,args.soc)
