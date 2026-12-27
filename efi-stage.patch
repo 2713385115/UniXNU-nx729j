@@ -1,0 +1,92 @@
+--- a/package/UniXNUPkg/Library/UniXNULib/Boot.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Boot.c
+@@ -99,7 +99,8 @@
+ UniXNUBootEntry (
+   IN EFI_HANDLE  ImageHandle,
+   IN UNIXNU_CONFIG   *Config,
+-  IN UNIXNU_ENTRY    *Entry
++  IN UNIXNU_ENTRY    *Entry,
++  OUT CONST CHAR16   **LastStage
+   )
+ {
+   EFI_STATUS                 Status;
+@@ -115,6 +116,7 @@
+   CHAR16                     *ExitData;
+   VOID                       *FirmwareFdt;
+ 
++  *LastStage = L"PREP";
+   UniXNULog ("boot: entry '%a' (%s)", (Entry->Id != NULL) ? Entry->Id : "?", Entry->Title);
+ 
+   if (Entry->KextConfigError) {
+@@ -138,6 +140,7 @@
+     FirmwareFdt = NULL;
+   }
+ 
++  *LastStage = L"DT";
+   Status = UniXNUPrepareDeviceTree (Config, Entry, &Fdt, &FdtSize);
+   if (EFI_ERROR (Status)) {
+     return Status;
+@@ -170,6 +173,7 @@
+   // efi and linux: a Linux kernel with the EFI stub is an EFI image whose
+   // command line is its LoadOptions; initrd and DTB are published above.
+   //
++  *LastStage = L"PATH";
+   Path = UniXNUResolveImagePath (Entry->Volume, Entry->Path);
+   if (Path == NULL) {
+     UniXNULog ("boot: cannot resolve %s", Entry->Path);
+@@ -178,6 +182,7 @@
+   }
+ 
+   Image  = NULL;
++  *LastStage = L"LOAD";
+   Status = gBS->LoadImage (FALSE, ImageHandle, Path, NULL, 0, &Image);
+   FreePool (Path);
+   if (EFI_ERROR (Status)) {
+@@ -199,6 +204,7 @@
+   UniXNULog ("boot: starting %s", Entry->Path);
+   ExitData     = NULL;
+   ExitDataSize = 0;
++  *LastStage = L"START";
+   Status       = gBS->StartImage (Image, &ExitDataSize, &ExitData);
+   UniXNULog ("boot: %s returned %r", Entry->Path, Status);
+   if (ExitData != NULL) {
+--- a/package/UniXNUPkg/Library/UniXNULib/Internal.h
++++ b/package/UniXNUPkg/Library/UniXNULib/Internal.h
+@@ -490,7 +490,8 @@
+ UniXNUBootEntry (
+   IN EFI_HANDLE  ImageHandle,
+   IN UNIXNU_CONFIG   *Config,
+-  IN UNIXNU_ENTRY    *Entry
++  IN UNIXNU_ENTRY    *Entry,
++  OUT CONST CHAR16   **LastStage
+   );
+ 
+ // ---------------------------------------------------------------------------
+--- a/package/UniXNUPkg/Library/UniXNULib/Main.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Main.c
+@@ -61,6 +61,7 @@
+   BOOLEAN          Countdown;
+   UNIXNU_ENTRY         *Entry;
+   UNIXNU_ENTRY         BootCopy;
++  CONST CHAR16         *LastStage;
+ 
+   //
+   // A boot manager waits for people; the 5 minute BDS watchdog does not.
+@@ -154,7 +155,7 @@
+       continue;
+     }
+ 
+-    Status = UniXNUBootEntry (ImageHandle, &Config, &BootCopy);
++    Status = UniXNUBootEntry (ImageHandle, &Config, &BootCopy, &LastStage);
+     if ((Entry->Type == UniXNUEntryAction) && (Entry->Action == UniXNUActionExit)) {
+       return EFI_SUCCESS;
+     }
+@@ -163,7 +164,7 @@
+     // The payload returned or failed: back to the menu, without the
+     // countdown so a broken default cannot loop on a machine with input.
+     //
+-    UnicodeSPrint (Ui.Notice, sizeof (Ui.Notice), L"'%s' returned: %r", Entry->Title, Status);
++    UnicodeSPrint (Ui.Notice, sizeof (Ui.Notice), L"%s: %r (0x%lx)", LastStage, Status, (UINT64)Status);
+     UniXNULog ("menu: entry %u returned %r", (UINT32)Index, Status);
+     gBS->SetWatchdogTimer (0, 0, 0, NULL);
+     Countdown = FALSE;
