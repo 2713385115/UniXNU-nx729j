@@ -1,0 +1,43 @@
+name: NX729J R7U - isolated ShengUfs ARM64 tests
+on:
+  push:
+    branches: [ci/nx729j-r7u-ufs-objcopy]
+permissions:
+  contents: read
+jobs:
+  ufs:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: UniXNU/ShengUfs
+          ref: 31f953f472bc6c06a0483585583283a7fb3ff2ce
+          persist-credentials: false
+      - name: Locate LLVM 22
+        run: |
+          set -euo pipefail
+          if ! test -x "$(brew --prefix llvm@22)/bin/llvm-objcopy"; then brew install llvm@22; fi
+          echo "NX_USB_LLVM=$(brew --prefix llvm@22)/bin" >> "$GITHUB_ENV"
+      - name: Compile ARM64 objects, exercise objcopy and run host tests
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          compiler="$(command -v clang++)"
+          # Expose only objcopy; leave compiler selection to Xcode.
+          test -x "$NX_USB_LLVM/llvm-objcopy" || { echo "::error::llvm@22 missing llvm-objcopy"; exit 1; }
+          tools="$(mktemp -d "$RUNNER_TEMP/nx-objcopy.XXXXXX")"
+          ln -s "$NX_USB_LLVM/llvm-objcopy" "$tools/llvm-objcopy"
+          export PATH="$tools:$PATH"
+          llvm-objcopy --version
+          test "$(command -v clang++)" = "$compiler"
+          for testname in TransferPoll CompletionWait RootWindowRead; do
+            echo "Building $testname"
+            obj="$RUNNER_TEMP/$testname"
+            clang++ -std=c++20 -arch arm64 -g -c "tests/$testname.cpp" -o "$obj.o"
+            llvm-objcopy --strip-debug "$obj.o" "$obj.stripped.o"
+            xcrun lipo "$obj.stripped.o" -verify_arch arm64
+            clang++ -arch arm64 "$obj.stripped.o" -o "$obj"
+            "$obj"
+            echo "$testname: PASS" >> "$GITHUB_STEP_SUMMARY"
+          done
