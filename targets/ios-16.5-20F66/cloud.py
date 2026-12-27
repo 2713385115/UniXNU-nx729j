@@ -65,7 +65,8 @@ def check_plan(u, board, soc):
     flags = kernel.xnu_env(ctx)
     for name in ('ARMCPU','ARM_DT_PLATFORM','NATIVE_ARCH_TIMER'):
         need(flags['XNU_'+name]=='1', name)
-    for name in ('NATIVE_UFS','NATIVE_ADRENO','OWNER_DATA_MOUNT','ARM64_16K_PAGES'):
+    need(flags['XNU_NATIVE_UFS']=='1', 'NATIVE_UFS')
+    for name in ('NATIVE_ADRENO','OWNER_DATA_MOUNT','ARM64_16K_PAGES'):
         need(flags['XNU_'+name]=='0', name)
     check_native(ctx.board,flags)
     kernel.archive_plan(ctx)
