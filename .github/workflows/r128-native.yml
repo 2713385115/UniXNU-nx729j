@@ -161,6 +161,25 @@ jobs:
           s=s.replace(old,"    if os.environ.get('UNIXNU_XNU_ARCH') != 'arm64':\n        parser.error('R7U adapter requires arm64')\n")
           assert s.count('7edb88fbae296fb7c8ce2f64e115e116e566d51c')==1
           s=s.replace('7edb88fbae296fb7c8ce2f64e115e116e566d51c','e45fbe30a7879e0b16e26dddb78538f1b00e0bff')
+          # Keep the pinned RamBlock checkout intact. Build a target-only copy.
+          ram="ROOT / 'drivers/RamBlock/NativeRamBlock.cpp'"
+          marker="    sources = [base, device / 'drivers/ShengUfs/NativeUfs.cpp', "
+          assert s.count(marker+ram)==1
+          adapter=r'''    ram_src = ROOT / 'drivers/RamBlock/NativeRamBlock.cpp'
+              from hashlib import sha256
+              data = ram_src.read_bytes()
+              if sha256(data).hexdigest() != 'ff0d0beb7d01d66326e68b4f32603de5982b4f1f74d2ae3d00e6d92976424280':
+                  raise SystemExit('RamBlock revision mismatch')
+              begin = data.index(b'  // A packed seed was copied page by page')
+              end = data.index(b'  memcpy(native_ram_block_seed_sha256', begin)
+              if data[begin:end].count(b'ml_static_mfree_prepare') != 2 or data[begin:end].count(b'IODTFreeLoaderInfo') != 1:
+                  raise SystemExit('unexpected loader release path')
+              ram8796 = out / 'NativeRamBlock.cpp'
+              ram8796.write_bytes(data[:begin] + b'  // XNU 8796: retain the loader allocation.\n' + data[end:])
+              includes.extend(['-iquote', str(ram_src.parent)])
+          '''
+          s=s.replace(marker+ram,adapter+marker+'ram8796')
+          compile(s,str(p),'exec')
           p.write_text(s)
           PY
       - name: Fetch pinned storage sources and matching headers
