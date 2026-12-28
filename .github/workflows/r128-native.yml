@@ -1,7 +1,7 @@
-name: NX729J R128 native XNU 8796 storage build
+name: NX729J R128 boot image with AMFI PMGR latch patch
 on:
   push:
-    branches: [ci/nx729j-r128-native]
+    branches: [port/nx729j-r128-boot]
 permissions:
   contents: read
   actions: read
@@ -10,6 +10,14 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 180
     env:
+      STAGE3: 'true'
+      JOINT: 'true'
+      ENTRY_PROBE: 'false'
+      MMU6_PROBE: 'false'
+      VM9_PROBE: 'false'
+      PE12_PROBE: 'false'
+      SERIAL9_PROBE: 'false'
+      CONSOLE9_PROBE: 'false'
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_UPGRADE: '1'
       HOMEBREW_NO_INSTALL_CLEANUP: '1'
@@ -289,3 +297,117 @@ jobs:
           set -euo pipefail
           python3 UniXNU/unixnu build prelink -D probe --os ios-16.5-20F66 --kernelcache "$PWD/UniXNU/out/ipsw/20F66/kernelcache.decompressed"
           python3 device/targets/ios-16.5-20F66/cloud.py prelink --unixnu UniXNU --board probe
+      - name: R7S apply AMFI PMGR latch bypass to final prelinked kernel
+        run: |
+          set -euo pipefail
+          python3 device/targets/ios-16.5-20F66/amfi_pmgr_bypass.py UniXNU
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: env.JOINT == 'true'
+        with:
+          repository: UniXNU/uefi-sheng
+          ref: f8cd5789f33614fabee0901fbb512b050efbaa58
+          path: uefi
+          persist-credentials: false
+      - name: Install matched CLANGPDB bottles for AARCH64 firmware
+        if: env.JOINT == 'true'
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          missing=()
+          test "$(uname -m)" = arm64
+          for formula in llvm@22 lld@22 dtc mtools; do
+            if [[ -z "$(brew list --versions "$formula" 2>/dev/null)" ]]; then
+              missing+=("$formula")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            brew install "${missing[@]}"
+          fi
+          mkdir uefi-tools
+          for tool in clang llvm-lib llvm-rc llvm-objcopy llvm-nm; do
+            ln -s "$(brew --prefix llvm@22)/bin/$tool" "uefi-tools/$tool"
+          done
+          ln -s "$(brew --prefix lld@22)/bin/lld-link" uefi-tools/lld-link
+          echo "FW_CLANG_BIN=$PWD/uefi-tools/" >> "$GITHUB_ENV"
+          uefi-tools/clang --version
+          uefi-tools/lld-link --version
+          uefi-tools/clang --version | grep -F '22.1.8'
+          uefi-tools/lld-link --version | grep -F '22.1.8'
+      - name: Stage firmware preflight files for joint check
+        if: env.JOINT == 'true'
+        run: |
+          set -euo pipefail
+          mkdir probe/docs probe/scripts
+          cp device/docs/pins.json probe/docs/
+          cp device/scripts/check-nx729j-firmware.py probe/scripts/
+          python3 device/scripts/stage-uefi.py uefi
+      - name: Keep the stage 2 logger in the payload test
+        if: env.STAGE3 == 'true'
+        run: python3 device/targets/ios-16.5-20F66/stage_logger.py uefi probe
+      - name: Build UniXNU package for AARCH64 DEBUG
+        if: env.JOINT == 'true'
+        id: package
+        run: |
+          set -euo pipefail
+          export CLANG_BIN="$FW_CLANG_BIN"
+          python3 UniXNU/unixnu build package -D probe --os ios-16.5-20F66 --target DEBUG
+      - name: R11 omit secondary firmware USB controller drivers (disposable checkout)
+        if: env.STAGE3 == 'true'
+        run: |
+          set -euo pipefail
+          git -C uefi submodule update --init --depth 1 -- Binaries
+          python3 device/targets/ios-16.5-20F66/usb_r11.py stage
+      - name: Build and check NX729J firmware on the same runner
+        if: env.JOINT == 'true'
+        id: joint_fd
+        run: |
+          set -euo pipefail
+          export CLANG_BIN="$FW_CLANG_BIN"
+          python3 device/targets/ios-16.5-20F66/r4_driver.py stage UniXNU uefi R4DarwinBoot
+          python3 UniXNU/unixnu build firmware -D probe --os ios-16.5-20F66 --uefi "$PWD/uefi" --target DEBUG --local-module "driver:DarwinBoot=$PWD/R4DarwinBoot"
+          python3 device/targets/ios-16.5-20F66/check_fv.py uefi
+          python3 device/targets/ios-16.5-20F66/r4_driver.py verify UniXNU uefi R4DarwinBoot
+      - name: R11 verify driver set and dispatch list in firmware volume
+        if: env.STAGE3 == 'true'
+        run: python3 device/targets/ios-16.5-20F66/usb_r11.py check
+      - name: Build and read back FAT payload before DarwinBoot host checks
+        if: env.JOINT == 'true'
+        id: handoff
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          args=(--fat)
+          if [[ "$STAGE3" == true ]]; then
+            export PATH="$PWD/uefi-tools:$PATH"
+            tool=$(python3 -c 'from pathlib import Path; print(next(p.resolve() for root in ("UniXNU","uefi") for p in Path(root).rglob("BaseTools/Source/C/bin/TianoCompress") if p.is_file()))')
+            test -n "$tool" && test -x "$tool" || { echo '::error::TianoCompress missing'; exit 1; }
+            export PATH="$(dirname "$tool"):$PATH"
+            python3 -m pip install --only-binary=:all: 'PyNaCl==1.6.2'
+            args+=(--stage3)
+            if [[ "$ENTRY_PROBE" == true ]]; then
+              export PATH="$PWD/uefi-tools:$(brew --prefix lld@22)/bin:$PATH"
+              ld.lld --version | grep -F '22.1.8'
+              args+=(--entry)
+              if [[ "$MMU6_PROBE" == true ]]; then
+                args+=(--mmu6)
+              elif [[ "$VM9_PROBE" == true ]]; then
+                args+=(--vm9)
+              elif [[ "$PE12_PROBE" == true ]]; then
+                args+=(--pe12)
+              elif [[ "$SERIAL9_PROBE" == true ]]; then
+                args+=(--serial9)
+              elif [[ "$CONSOLE9_PROBE" == true ]]; then
+                args+=(--console9)
+              fi
+            fi
+          fi
+          python3 device/targets/ios-16.5-20F66/handoff.py UniXNU probe uefi "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Retain only encrypted stage 3 transport for one day
+        if: env.STAGE3 == 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: nx729j-stage3-sealed
+          path: NX729J-20F66-stage3.sealed
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
