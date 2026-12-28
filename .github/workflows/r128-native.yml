@@ -182,6 +182,7 @@ jobs:
             cp "$src" "UniXNU/package/$file"
             cmp "$src" "UniXNU/package/$file"
           done
+          python3 device/scripts/normalize_bootlog.py UniXNU/package/BootLog.c
           # XNU 8796 declares kmem_alloc in vm_kern.h, before the header split.
           python3 - <<'PY'
           from pathlib import Path
