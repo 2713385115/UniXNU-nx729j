@@ -82,7 +82,7 @@ def stage_probe(root,probe):
     need(n==1 and '21H461' not in text,'legacy OS selection')
     chip=tomllib.loads((device/'board.toml').read_text(encoding='utf-8'))['payload']['adt']['chip_id']
     need(chip=='207','SM8550 chip ID')
-    text+='\n[payload.adt]\nchip_id = "'+chip+'"\n'
+    text+='\n[payload]\npmgr_symbol = ""\n[payload.adt]\nchip_id = "'+chip+'"\n'
     (probe/'board.toml').write_text(text,encoding='utf-8')
 
 
