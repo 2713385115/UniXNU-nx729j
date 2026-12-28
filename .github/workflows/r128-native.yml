@@ -182,6 +182,18 @@ jobs:
             cp "$src" "UniXNU/package/$file"
             cmp "$src" "UniXNU/package/$file"
           done
+          # XNU 8796 declares kmem_alloc in vm_kern.h, before the header split.
+          python3 - <<'PY'
+          from pathlib import Path
+          from hashlib import sha256
+          p=Path('UniXNU/package/SourceRootPolicies.cpp')
+          data=p.read_bytes()
+          old=b'#include <vm/vm_kern_xnu.h>\n'
+          if (sha256(data).hexdigest() != '714af8d95b5a8db89058be9f14a7e71a5fc2e97ded4d067c39e04299f0db27d5' or data.count(old)!=1 or
+                  b'#include <vm/vm_kern.h>\n' not in data):
+              raise SystemExit('SourceRootPolicies.cpp version or include mismatch')
+          p.write_bytes(data.replace(old,b'',1))
+          PY
           test -s UniXNU/drivers/RamBlock/NativeRamBlock.cpp
           test -s UniXNU/kits/VerifiedRoot/include/verified_root.h
           test -s UniXNU/drivers/VirtioMmioBlock/VerifiedBlockPolicy.h
