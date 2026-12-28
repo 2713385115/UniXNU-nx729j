@@ -57,7 +57,7 @@ def prepare_payload(board,trust):
     check_trust_bundle(trust)
     spec=board['payload']
     need(board['board']['os_profile']=='ios-16.5-20F66' and
-         spec == {'adt':{'chip_id':'207'},'trust_cache_sha256':[sha(trust)]},
+         spec == {'adt':{'chip_id':'207'},'trust_cache_sha256':[sha(trust)],'pmgr_symbol':''},
          '20F66 profile or trust cache pin mismatch')
     spec.update(size_mib=MIB, volume='NX729JTEST', loader='firmware',
                 title='NX729J 20F66 host test', kernel_args=ARGS)
