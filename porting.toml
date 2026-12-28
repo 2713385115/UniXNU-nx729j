@@ -93,7 +93,7 @@ evidence = [{ kind = "host", revision = "b27ab3560e809bd3bd919c407f3d706617fbf98
 [[area]]
 id = "input"
 status = "implemented"
-components = ["ShengUfs", "VerifiedRoot", "VirtioMmioBlock"]
+components = []
 paths = ["scripts/verify-stock.py"]
 inputs = ["Goodix Berlin-D"]
 configuration = ["SE4 CS0，仅静态检查"]
