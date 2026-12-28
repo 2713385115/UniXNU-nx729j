@@ -163,15 +163,28 @@ jobs:
           s=s.replace('7edb88fbae296fb7c8ce2f64e115e116e566d51c','e45fbe30a7879e0b16e26dddb78538f1b00e0bff')
           p.write_text(s)
           PY
-      - name: R7U fetch official BootLog.c and SourceStorage.cpp for source storage
+      - name: Fetch pinned storage sources and matching headers
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: UniXNU/UniXNU-sheng
+          ref: 4cc1f37b9bced1ab70f0079b0ad212f45c7523c2
+          path: sheng-src
+          sparse-checkout: package
+          persist-credentials: false
+      - name: Stage storage translation units and private headers
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/UniXNU/UniXNU-sheng/4cc1f37b9bced1ab70f0079b0ad212f45c7523c2/package/BootLog.c -o UniXNU/package/BootLog.c
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/UniXNU/UniXNU-sheng/4cc1f37b9bced1ab70f0079b0ad212f45c7523c2/package/SourceStorage.cpp -o UniXNU/package/SourceStorage.cpp
-          for f in SourceRootPolicies.cpp SourceRootBinding.cpp BootReset.c; do curl -fsSL --retry 3 "https://raw.githubusercontent.com/UniXNU/UniXNU-sheng/4cc1f37b9bced1ab70f0079b0ad212f45c7523c2/package/$f" -o "UniXNU/package/$f"; done
-          git -C UniXNU submodule update --init --depth 1 drivers/RamBlock
-          test -f UniXNU/drivers/RamBlock/NativeRamBlock.cpp
-          wc -c UniXNU/package/BootLog.c UniXNU/package/SourceStorage.cpp UniXNU/package/SourceRootPolicies.cpp UniXNU/package/SourceRootBinding.cpp UniXNU/package/BootReset.c
+          files=(BootLog.c SourceStorage.cpp SourceRootPolicies.cpp SourceRootBinding.cpp BootReset.c
+                 BootTime.h BootLatencyFiles.h Wn8030.h ShengAudioAbi.h BootResetCore.h BootPower.h)
+          for file in "${files[@]}"; do
+            src="sheng-src/package/$file"
+            test -s "$src" && test ! -L "$src" || { echo "::error::Missing regular storage input: $file"; exit 1; }
+            cp "$src" "UniXNU/package/$file"
+            cmp "$src" "UniXNU/package/$file"
+          done
+          test -s UniXNU/drivers/RamBlock/NativeRamBlock.cpp
+          test -s UniXNU/kits/VerifiedRoot/include/verified_root.h
+          test -s UniXNU/drivers/VirtioMmioBlock/VerifiedBlockPolicy.h
       - name: R7U expose LLVM 22 llvm-objcopy without replacing Xcode clang
         run: |
           set -euo pipefail
