@@ -263,3 +263,29 @@ jobs:
               print('ArmDTPlatform/ArmCpu: compiler accepts driver flags unchanged')
           PY
           python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
+      - name: Seal native kernel before static prelink
+        run: |
+          set -euo pipefail
+          python3 -m pip install --only-binary=:all: 'PyNaCl==1.6.2'
+          python3 device/scripts/r128_native.py seal UniXNU/out/nx729j/ios-16.5-20F66/nx729j/kernel/kernel.macho sealed-native "$GITHUB_SHA" "$GITHUB_RUN_ID"
+      - name: Retain encrypted native kernel and digest for seven days
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: nx729j-r128-native-sealed
+          path: |
+            sealed-native/kernel.macho.sealed
+            sealed-native/manifest.json
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Check native output and IORPC layout
+        run: |
+          set -euo pipefail
+          python3 device/targets/ios-16.5-20F66/cloud.py output --unixnu UniXNU --board probe
+          python3 device/targets/ios-16.5-20F66/iig8796.py check UniXNU
+      - name: Static prelink compatibility only (no boot packaging)
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          python3 UniXNU/unixnu build prelink -D probe --os ios-16.5-20F66 --kernelcache "$PWD/UniXNU/out/ipsw/20F66/kernelcache.decompressed"
+          python3 device/targets/ios-16.5-20F66/cloud.py prelink --unixnu UniXNU --board probe
