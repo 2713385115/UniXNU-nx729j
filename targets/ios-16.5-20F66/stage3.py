@@ -48,7 +48,7 @@ id = "xnu"
 title = "XNU - iOS 16.5 (20F66)"
 type = "xnu"
 path = "Payloads/kernel.macho"
-args = "-v serial=0 cpus=1 qcom-usb-debug=1"
+args = "-v serial=0 cpus=1 qcom-usb-debug=1 native-ufs-root=1"
 confirm = "Start test kernel without a system volume?"
 [[entry]]
 id = "reset"
