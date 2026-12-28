@@ -26,11 +26,11 @@ def literal(s,name):
            any(isinstance(t,ast.Name) and t.id==name for t in n.targets)]
     return ast.literal_eval(node)
 def preflight(target):
-    stage=read(target/'stage3.py','d8d118be19b22231e2cc57d9a92c586888a66c0b4bb7bc066aa49749870ec750')
-    fat=read(target/'fat_probe.py','ebb7f625f8253c6825f813b53770498e8649b62df686672af85553aa6ea06718')
+    stage=read(target/'stage3.py','e27e629b4dd75d6c38446e5a6d5f9eda95a0c4b404442a46cbf7ebe3c4564df6')
+    fat=read(target/'fat_probe.py','e7d1c5afda41253368dac412e34d1efbc4a4811313b8bbdd65c5577d449a0f32')
     e,=[x for x in tomllib.loads(literal(stage,'CONFIG').decode())['entry'] if x['type']=='xnu']
     line=command(e['args'])
-    need(line==' '.join(literal(fat,'ARGS'))=='-v serial=0 cpus=1 qcom-usb-debug=1 native-ufs-root=1','20F66 menu')
+    need(line==' '.join(literal(fat,'ARGS'))=='-v serial=0 cpus=1 qcom-usb-debug=1 native-ufs-root=1 pmgr=2','20F66 menu')
     return line
 def reserved(fw):
     src=read(fw/MAP,'351bfab3a2b3a4b17d2ab405c5de68638be662b2ce19fc83f5e02116a3ce3761')

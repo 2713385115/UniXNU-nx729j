@@ -86,6 +86,7 @@ embed_ramdisk_in_kernel = true
 ramdisk_compression = "uefi-chunks"
 
 [payload]
+pmgr_symbol = ""
 volume = "NX729JESP"
 size_mib = 192
 loader = "firmware"
