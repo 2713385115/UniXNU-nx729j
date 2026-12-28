@@ -65,14 +65,14 @@ evidence = [{ kind = "host", revision = "b27ab3560e809bd3bd919c407f3d706617fbf98
 [[area]]
 id = "storage"
 status = "implemented"
-components = []
+components = ["ShengUfs", "VerifiedRoot", "VirtioMmioBlock"]
 paths = ["scripts/verify-stock.py", "seeds/**"]
 inputs = ["工厂 GPT0、GPT4"]
-configuration = ["不启用 UFS 或 owner mount"]
+configuration = ["R7U 启用 UFS，禁用 owner mount；20F66 CI 在配置阶段加入 RamBlock"]
 procedure = ["计算 4 KiB 扇区主 GPT 两类 CRC"]
 findings = ["userdata 末端为模板占位，不能复用旧偏移"]
 completion = ["实际容量与独立目标范围确认"]
-limits = ["Android F2FS 使用中"]
+limits = ["Android F2FS 使用中；归档计划检查不代表内核已链接或实机挂载成功"]
 next_action = ["只读核对实时 GPT 和恢复备份"]
 evidence = [{ kind = "host", revision = "b27ab3560e809bd3bd919c407f3d706617fbf98e", command = "python3 device/scripts/verify-stock.py --unixnu UniXNU --uefi uefi --stock stock", reference = "docs/stock.json", result = "userdata 末端为模板占位，不能复用旧偏移" }]
 
@@ -93,7 +93,7 @@ evidence = [{ kind = "host", revision = "b27ab3560e809bd3bd919c407f3d706617fbf98
 [[area]]
 id = "input"
 status = "implemented"
-components = []
+components = ["ShengUfs", "VerifiedRoot", "VirtioMmioBlock"]
 paths = ["scripts/verify-stock.py"]
 inputs = ["Goodix Berlin-D"]
 configuration = ["SE4 CS0，仅静态检查"]
