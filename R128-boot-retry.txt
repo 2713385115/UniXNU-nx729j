@@ -1,2 +1,2 @@
 retry boot image build
-parent=0049aa5b8a24aa9879ca6615d1548761d5158be3
+parent=2c2dec5ea4f106a01149d57144c3f33f4d21e00c
