@@ -29,6 +29,7 @@ archives = [
   "component:ArmCpu",
   "build-libpthread-kernel.py",
   "build-nx-usblog.py",
+  "component:RamBlock",
   "component:ShengUfs",
 ]
 

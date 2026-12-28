@@ -1,0 +1,60 @@
+name: NX729J R128 archive plan check
+on:
+  push:
+    branches: [ci/nx729j-r128-archive]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: device
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: UniXNU/UniXNU
+          ref: 733ec93c4b6e41e9b08eef71c7062a9f4758418f
+          path: UniXNU
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: Install Python build dependencies
+        run: |
+          set -euo pipefail
+          python3 -m pip install 'kconfiglib==14.1.0' tomli-w zstandard
+      - name: R7U include RamBlock in board components
+        run: |
+          set -euo pipefail
+          git -C UniXNU submodule update --init --depth 1 drivers/RamBlock
+          test -f UniXNU/drivers/RamBlock/NativeRamBlock.cpp
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('device/board.toml'); s=p.read_text()
+          old='    "ShengUfs",\n'
+          assert s.count(old)==1, 'ShengUfs include anchor drift'
+          if '"RamBlock",' not in s:
+              p.write_text(s.replace(old, old+'    "RamBlock",\n', 1))
+          print([l for l in p.read_text().splitlines() if 'RamBlock' in l or 'ShengUfs' in l])
+          PY
+      - name: Stage isolated iPhone X profile
+        run: |
+          set -euo pipefail
+          for path in drivers/ArmCpu drivers/ArmDTPlatform drivers/DarwinBoot drivers/SoftwareAES drivers/VirtioMmioBlock kits/VerifiedRoot kits/XnuPrelink; do
+            git -C UniXNU config --add submodule.active "$path"
+          done
+          git -C UniXNU submodule update --init --recursive
+          for src in drivers/VirtioMmioBlock/{NativeVirtioBlock.cpp,VerifiedBlockPolicy.h} kits/VerifiedRoot/{src/verified_root.c,adapters/xnu_crypto.c}; do
+            test -s "UniXNU/$src" || { echo "::error::Missing UFS dependency: $src"; exit 1; }
+          done
+          python3 device/targets/ios-16.5-20F66/cloud.py stage --unixnu UniXNU --board probe
+          python3 UniXNU/unixnu defconfig nx729j_defconfig -D probe --os ios-16.5-20F66
+          python3 device/targets/ios-16.5-20F66/cloud.py check --unixnu UniXNU --board probe
