@@ -57,7 +57,7 @@ def check_plan(u, board, soc):
     extra_patches = [p for p in planned if p not in set(qualified)]
     missing_patches = [p for p in qualified if p not in set(planned)]
     print('R7U planned patch diff extra:', extra_patches, 'missing:', missing_patches, flush=True)
-    need(extra_patches == ['native-aes-personality'] and missing_patches == [] and [p for p in planned if p not in set(extra_patches)] == qualified, 'patch order differs from qualification')
+    need(extra_patches == ['native-ufs-personality-8796'] and missing_patches == [] and [p for p in planned if p not in set(extra_patches)] == qualified, 'patch order differs from qualification')
     need(ctx.board['ipsw'] == CONFIG['ipsw'] and ctx.board['board']['os_profile']==OS, 'OS profile')
     need(ctx.board['ipsw']['product']=='iPhone10,6' and ctx.board['ipsw']['build']=='20F66','wrong identity')
     need(ctx.board['board']['name']=='nx729j' and ctx.board['soc']['name']=='sm8550','board')

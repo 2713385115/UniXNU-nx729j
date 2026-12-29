@@ -2,7 +2,6 @@
 apple-only-cpu-tunables-8796.patch
 arch:../../../patches/xnu/architectural-timer-entry.patch
 arch:../../../patches/xnu/armvirt-platform-personality.patch
-arch:../../../patches/xnu/native-aes-personality.patch
 arch:../../../patches/xnu/cxx-flag-dependencies.patch
 external-archive-dependencies-8796.patch
 arch:../../../patches/xnu/kernel-sdk-root.patch
@@ -22,6 +21,7 @@ compile-records-8796.patch
 pthread-jit-entitled-callback-8796.patch
 cflags-extra-8796.patch
 nx729j-8796.121.2-usblog.patch
+native-ufs-personality-8796.patch
 component:XnuPrelink/patches/xnu-10063.141.1-sparse-index.patch
 nx729j-45h-order.patch
 nx729j-45i-reg-status.patch
