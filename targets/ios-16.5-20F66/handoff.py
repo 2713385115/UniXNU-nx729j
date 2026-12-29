@@ -63,8 +63,9 @@ def tree_input(ctx, *, identity='1'):
     expected = json.loads((HERE.parents[1]/'docs/host.json').read_bytes())['dtb_sha256']
     need(hashlib.sha256(dtb.read_bytes()).hexdigest() == expected, 'hardware DTB digest')
     # Synthetic seed, no mount target, no Data ramdisk.
-    plain = devicetree.generate(dtb, ctx.board, unique_chip_id=identity)
-    adt = devicetree.generate(dtb, ctx.board, unique_chip_id=identity, trust=True)
+    policies = bool(ctx.board.get('payload', {}).get('root_policies'))
+    plain = devicetree.generate(dtb, ctx.board, unique_chip_id=identity, root_policies=policies)
+    adt = devicetree.generate(dtb, ctx.board, unique_chip_id=identity, trust=True, root_policies=policies)
     tree = read_apple(adt)
     root = '/device-tree'
     need(tree[root]['model'] == b'iPhone10,6\0' and

@@ -87,6 +87,7 @@ ramdisk_compression = "uefi-chunks"
 
 [payload]
 pmgr_symbol = ""
+root_policies = "{tree}/build/sheng-source-storage/root-policies.bin"
 volume = "NX729JESP"
 size_mib = 192
 loader = "firmware"

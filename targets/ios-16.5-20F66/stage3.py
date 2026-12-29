@@ -91,7 +91,7 @@ CONSOLE9_CONFIG = (ENTRY_CONFIG.replace(b'Entry probe', b'Console DT 9s')
                             b'Run diagnostic? Reset 9s after PE_create_console returns.'))
 
 
-def expected_files(kernel, adt, trust, *, entry=False, mmu6=False, vm9=False, pe12=False, serial9=False, console9=False):
+def expected_files(kernel, adt, trust, *, entry=False, mmu6=False, vm9=False, pe12=False, serial9=False, console9=False, vroot=None):
     need(not console9 or (entry and not any((mmu6, vm9, pe12, serial9))), 'console9 requires a single entry probe')
     need(not serial9 or (entry and not any((mmu6, vm9, pe12))), 'serial9 requires a single entry probe')
     need(not pe12 or (entry and not mmu6 and not vm9), 'PE2 requires a single entry probe')
@@ -114,7 +114,11 @@ def expected_files(kernel, adt, trust, *, entry=False, mmu6=False, vm9=False, pe
         need(entry['type'] == 'action' and entry['id'] == entry['action'] == action, 'action')
     need(xnu['type'] == xnu['id'] == 'xnu' and xnu['args'] == ' '.join(ARGS)
          and xnu['path'] == KERNEL and xnu['confirm'] and 'initrd' not in xnu, 'xnu menu')
-    return {'unixnu.toml': config, KERNEL: kernel, KERNEL+'.adt': adt, KERNEL+'.trustcache': trust}
+    files = {'unixnu.toml': config, KERNEL: kernel, KERNEL+'.adt': adt, KERNEL+'.trustcache': trust}
+    if vroot is not None:
+        need(len(vroot) >= 32 and vroot[:8] == b'VROOTB01', 'stage3 root policy bundle')
+        files[KERNEL+'.vroot'] = vroot
+    return files
 
 
 def check_chunks(packed):
@@ -200,7 +204,10 @@ def export(ctx, fw, tmp, kernel, adt, trust, *, diagnostic=None):
     need(b'0x315441464E584E55' in (fw/SHIM).read_bytes(), 'need full payload shim')
     need(ctx.board['bootimg']['image'] == dict(header_version=4, embed_ramdisk_in_kernel=True,
          ramdisk_compression='uefi-chunks'), 'unexpected boot transport')
-    files = expected_files(kernel, adt, trust, entry=diagnostic is not None, mmu6=mmu6, vm9=vm9, pe12=pe12, serial9=serial9, console9=console9)
+    policy_spec = ctx.board['payload'].get('root_policies')
+    need(bool(policy_spec), 'stage3 root policies not configured')
+    policies = Path(policy_spec.format(tree=ctx.tree, out=ctx.work)).read_bytes()
+    files = expected_files(kernel, adt, trust, entry=diagnostic is not None, mmu6=mmu6, vm9=vm9, pe12=pe12, serial9=serial9, console9=console9, vroot=policies)
     stage = tmp/'stage3'
     for name, data in files.items():
         f = stage/'EFI/UniXNU'/name

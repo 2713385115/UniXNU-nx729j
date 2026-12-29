@@ -25,9 +25,9 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def validate(files, record, kernel, tree, trust):
+def validate(files, record, kernel, tree, trust, policies=None):
     need(set(files) == {'unixnu.toml', 'Payloads/kernel.macho', 'Payloads/kernel.macho.adt',
-                        'Payloads/kernel.macho.trustcache'}, 'unexpected FAT contents')
+                        'Payloads/kernel.macho.trustcache', 'Payloads/kernel.macho.vroot'}, 'unexpected FAT contents')
     cfg = tomllib.loads(files['unixnu.toml'].decode())
     entries = cfg['entry']
     need(cfg['boot']['default'] == 'xnu' and [e['id'] for e in entries] == ['xnu','reset','shutdown'],
@@ -42,6 +42,8 @@ def validate(files, record, kernel, tree, trust):
     need(record['data_ramdisk_sha256'] is None and record['gpu_addon_sha256'] is None and
          not any(record[k] for k in ['skip_setup', 'panic_screen', 'hardware_tested']), 'FAT extras')
     check_trust_bundle(files['Payloads/kernel.macho.trustcache'])
+    need(policies is not None and len(policies) >= 32 and policies[:8] == b'VROOTB01', 'FAT root policies')
+    need(files['Payloads/kernel.macho.vroot'] == policies, 'FAT root policy bundle')
     adt = files['Payloads/kernel.macho.adt']
     need(sha(adt) == record['adt_sha256'], 'FAT ADT digest')
     expected, actual = read_apple(tree), read_apple(adt)
@@ -56,8 +58,10 @@ def validate(files, record, kernel, tree, trust):
 def prepare_payload(board,trust):
     check_trust_bundle(trust)
     spec=board['payload']
+    need(spec.get('root_policies') == '{tree}/build/sheng-source-storage/root-policies.bin',
+         'root policies handoff path mismatch')
     need(board['board']['os_profile']=='ios-16.5-20F66' and
-         spec == {'adt':{'chip_id':'207'},'trust_cache_sha256':[sha(trust)],'pmgr_symbol':''},
+         {k:v for k,v in spec.items() if k != 'root_policies'} == {'adt':{'chip_id':'207'},'trust_cache_sha256':[sha(trust)],'pmgr_symbol':''},
          '20F66 profile or trust cache pin mismatch')
     spec.update(size_mib=MIB, volume='NX729JTEST', loader='firmware',
                 title='NX729J 20F66 host test', kernel_args=ARGS)
@@ -82,7 +86,10 @@ def build(ctx, tmp, kernel, tree, trust, *, identity):
                    env=dict(os.environ, MTOOLS_SKIP_CHECK='1', TZ='UTC'))
     base = out/'EFI/UniXNU'
     files = {p.relative_to(base).as_posix(): p.read_bytes() for p in base.rglob('*') if p.is_file()}
-    adt = validate(files, record, kernel, tree, trust)
+    policy_spec = ctx.board['payload'].get('root_policies')
+    need(bool(policy_spec), 'root policies not configured')
+    policies = Path(policy_spec.format(tree=ctx.tree, out=ctx.work)).read_bytes()
+    adt = validate(files, record, kernel, tree, trust, policies)
     print("::notice::45Q 20F66 FAT readback: chosen method matched (9 bytes); not boot tested")
     print(f"::notice::20F66 FAT readback: {fat.stat().st_size} bytes sha256={record['payload_sha256']}; "
           f"ADT={len(adt)}; unchanged kernel and trust; no Data, boot image or device")
