@@ -270,8 +270,26 @@ jobs:
           else:
               print('ArmDTPlatform/ArmCpu: compiler accepts driver flags unchanged')
           PY
-          git -C UniXNU/drivers/ShengUfs apply --check "$PWD/device/targets/ios-16.5-20F66/pre-stop-reject.patch"
-          git -C UniXNU/drivers/ShengUfs apply "$PWD/device/targets/ios-16.5-20F66/pre-stop-reject.patch"
+          cp "$PWD/device/targets/ios-16.5-20F66/pre-stop-reject.patch" UniXNU/pre-stop-reject.patch
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('UniXNU/scripts/build-sheng-source-storage.py')
+          s=p.read_text()
+          if 'NX729J pre-stop-reject' not in s:
+              anchor='    device = (args.device or tree).resolve()\n'
+              if s.count(anchor)!=1:
+                  raise SystemExit('build-sheng-source-storage device anchor drift')
+              inject = (
+                  "    # NX729J pre-stop-reject: apply the reviewed patch after the ShengUfs feed is resolved.\n"
+                  "    import subprocess as _nx_subprocess\n"
+                  "    _nx_ufs = device / 'drivers/ShengUfs' / 'NativeUfs.cpp'\n"
+                  "    if 'NativeUfs: pre-stop rejection:' not in _nx_ufs.read_text():\n"
+                  "        _nx_st = _nx_subprocess.run(['patch', '-p1', '-i', str(ROOT / 'pre-stop-reject.patch')], cwd=str(_nx_ufs.parent), capture_output=True, text=True)\n"
+                  "        if _nx_st.returncode != 0 or 'NativeUfs: pre-stop rejection:' not in _nx_ufs.read_text():\n"
+                  "            raise SystemExit('NX729J pre-stop-reject apply failed: ' + (_nx_st.stdout + _nx_st.stderr))\n"
+              )
+              p.write_text(s.replace(anchor, anchor + inject, 1))
+          PY
           python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
       - name: Seal native kernel before static prelink
         run: |
