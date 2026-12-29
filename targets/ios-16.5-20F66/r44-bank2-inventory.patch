@@ -1,0 +1,44 @@
+--- a/NativeUfs.cpp
++++ b/NativeUfs.cpp
+@@ -1637,6 +1637,41 @@
+       if (reject) {
+         IOLog ("NativeUfs: pre-stop rejection: %s slot=%u smr=%x s2cr=%x\n",
+                reject, pre.slot, pre.smr, pre.s2cr);
++        // Rejected plan only. Sample mapping metadata; no context-bank access.
++        const uint32_t id0 = read32 (base, 0x20), id1 = read32 (base, 0x24);
++        const unsigned groups = id0 & 255U, banks = id1 & 255U;
++        const bool exCap = (id0 & 256U) != 0;
++        bool ok = id0 != ~0U && id1 != ~0U && (id0 & (1U<<27));
++        uint32_t cr0 = 0;
++        if (ok && exCap) { cr0 = read32 (base, 0); ok = cr0 != ~0U; }
++        const bool ex = exCap && (cr0 & 8U);
++        IOLog ("UFSRO begin format=%s groups=%u banks=%u id0=%x id1=%x exCap=%u cr0=%x\n",
++               ok ? (ex ? "extended" : "legacy") : "unknown", groups,banks,id0,id1,(unsigned)exCap,cr0);
++        unsigned scanned=0, refs=0;
++        if (ok && groups && groups<=128 && banks>2 && banks<=128 && !(id1>>31)) {
++          for (; scanned<groups; ++scanned) {
++            const unsigned off=4*scanned;
++            uint32_t smr=0, route=0;
++            if (ex) {
++              route=read32(base,0xc00+off);
++              if (route==~0U) break;
++              if (!(route & (1U<<10))) continue;
++              smr=read32(base,0x800+off);
++            } else {
++              smr=read32(base,0x800+off);
++              if (smr==~0U) break;
++              if (!(smr>>31)) continue;
++              route=read32(base,0xc00+off);
++            }
++            if (smr==~0U || ((route>>16)&3U)==3U) break;
++            if (((route>>16)&3U)==0 && (route&255U)==2U) {
++              ++refs;
++              IOLog ("UFSRO bank2 slot=%u smr=%x s2cr=%x\n",scanned,smr,route);
++            }
++          }
++        }
++        IOLog ("UFSRO end scanned=%u refs=%u coverage=%s\n", scanned,refs,
++               scanned && scanned==groups ? "full-pass" : "incomplete");
+       }
+     }
+     if (reject) {

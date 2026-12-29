@@ -271,6 +271,7 @@ jobs:
               print('ArmDTPlatform/ArmCpu: compiler accepts driver flags unchanged')
           PY
           cp "$PWD/device/targets/ios-16.5-20F66/pre-stop-reject.patch" UniXNU/pre-stop-reject.patch
+          cp "$PWD/device/targets/ios-16.5-20F66/r44-bank2-inventory.patch" UniXNU/r44-bank2-inventory.patch
           python3 - <<'PY'
           from pathlib import Path
           p=Path('UniXNU/scripts/build-sheng-source-storage.py')
@@ -280,16 +281,22 @@ jobs:
               if s.count(anchor)!=1:
                   raise SystemExit('build-sheng-source-storage device anchor drift')
               inject = (
-                  "    # NX729J pre-stop-reject: apply the reviewed patch after the ShengUfs feed is resolved.\n"
+                  "    # NX729J pre-stop-reject: apply the reviewed patches after the ShengUfs feed is resolved.\n"
                   "    import subprocess as _nx_subprocess\n"
                   "    _nx_ufs = device / 'drivers/ShengUfs' / 'NativeUfs.cpp'\n"
-                  "    _nx_patch = next((q / 'pre-stop-reject.patch' for q in [ROOT, *ROOT.parents] if (q / 'pre-stop-reject.patch').is_file()), None)\n"
-                  "    if _nx_patch is None:\n"
-                  "        raise SystemExit('NX729J pre-stop-reject patch file not found')\n"
-                  "    if 'NativeUfs: pre-stop rejection:' not in _nx_ufs.read_text():\n"
-                  "        _nx_st = _nx_subprocess.run(['patch', '-p1', '-i', str(_nx_patch)], cwd=str(_nx_ufs.parent), capture_output=True, text=True)\n"
-                  "        if _nx_st.returncode != 0 or 'NativeUfs: pre-stop rejection:' not in _nx_ufs.read_text():\n"
-                  "            raise SystemExit('NX729J pre-stop-reject apply failed: ' + (_nx_st.stdout + _nx_st.stderr))\n"
+                  "    def _nx_find(name):\n"
+                  "        for _q in [ROOT, *ROOT.parents]:\n"
+                  "            if (_q / name).is_file():\n"
+                  "                return _q / name\n"
+                  "        raise SystemExit('NX729J patch file not found: ' + name)\n"
+                  "    _nx_patches = (('pre-stop-reject.patch', 'NativeUfs: pre-stop rejection:'),\n"
+                  "                   ('r44-bank2-inventory.patch', 'UFSRO begin '))\n"
+                  "    for _nx_name, _nx_marker in _nx_patches:\n"
+                  "        if _nx_marker in _nx_ufs.read_text():\n"
+                  "            continue\n"
+                  "        _nx_st = _nx_subprocess.run(['patch', '-p1', '-i', str(_nx_find(_nx_name))], cwd=str(_nx_ufs.parent), capture_output=True, text=True)\n"
+                  "        if _nx_st.returncode != 0 or _nx_marker not in _nx_ufs.read_text():\n"
+                  "            raise SystemExit('NX729J ' + _nx_name + ' apply failed: ' + (_nx_st.stdout + _nx_st.stderr))\n"
               )
               p.write_text(s.replace(anchor, anchor + inject, 1))
           PY
