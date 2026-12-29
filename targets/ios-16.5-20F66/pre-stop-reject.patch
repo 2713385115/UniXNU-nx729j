@@ -1,0 +1,33 @@
+--- a/NativeUfs.cpp
++++ b/NativeUfs.cpp
+@@ -1623,6 +1623,30 @@
+   if (!gHost.virt || !gHost.lock) {
+     *why = !gHost.lock ? "dma buffer" : "DMA address/contiguity";
+     return false;
++  }
++  // Do not stop firmware queues just to discover that the route is unavailable.
++  // Revalidate in smmuBypassStream after quiescence; this is not ownership.
++  {
++    OSSharedPtr<IOMemoryMap> probeMap;
++    uintptr_t base = mapPhys (0x15000000ULL, 0xd0000, probeMap);
++    const char *reject = "SMMU preflight map";
++    if (base) {
++      UfsSmmuPlan pre = planUfsSmmu (0x60, gHost.phys, gHost.dmaBytes,
++          [base](unsigned off) { return read32 (base, off); }, 1);
++      reject = pre.error;
++      if (reject) {
++        IOLog ("NativeUfs: pre-stop rejection: %s slot=%u smr=%x s2cr=%x\n",
++               reject, pre.slot, pre.smr, pre.s2cr);
++      }
++    }
++    if (reject) {
++      gHost.poisoned = true;
++      gHost.dma->release (); gHost.dma = nullptr;
++      gHost.virt = nullptr; gHost.phys = 0; gHost.dmaBytes = 0;
++      IOLockFree (gHost.lock); gHost.lock = nullptr;
++      *why = reject;
++      return false;
++    }
+   }
+   const unsigned regionSlots = gHost.dmaBytes == kDmaBytes ? slots : gHost.dmaBytes == kDmaBytesEightSlots ? (slots < 8 ? slots : 8) : 1;
+   hostSlotGeometryRegionA (regionSlots);

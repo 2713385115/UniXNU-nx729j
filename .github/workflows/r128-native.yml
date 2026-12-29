@@ -270,6 +270,8 @@ jobs:
           else:
               print('ArmDTPlatform/ArmCpu: compiler accepts driver flags unchanged')
           PY
+          git -C UniXNU/drivers/ShengUfs apply --check "$PWD/device/targets/ios-16.5-20F66/pre-stop-reject.patch"
+          git -C UniXNU/drivers/ShengUfs apply "$PWD/device/targets/ios-16.5-20F66/pre-stop-reject.patch"
           python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
       - name: Seal native kernel before static prelink
         run: |
