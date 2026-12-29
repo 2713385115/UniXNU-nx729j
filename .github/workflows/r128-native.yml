@@ -283,8 +283,11 @@ jobs:
                   "    # NX729J pre-stop-reject: apply the reviewed patch after the ShengUfs feed is resolved.\n"
                   "    import subprocess as _nx_subprocess\n"
                   "    _nx_ufs = device / 'drivers/ShengUfs' / 'NativeUfs.cpp'\n"
+                  "    _nx_patch = next((q / 'pre-stop-reject.patch' for q in [ROOT, *ROOT.parents] if (q / 'pre-stop-reject.patch').is_file()), None)\n"
+                  "    if _nx_patch is None:\n"
+                  "        raise SystemExit('NX729J pre-stop-reject patch file not found')\n"
                   "    if 'NativeUfs: pre-stop rejection:' not in _nx_ufs.read_text():\n"
-                  "        _nx_st = _nx_subprocess.run(['patch', '-p1', '-i', str(ROOT / 'pre-stop-reject.patch')], cwd=str(_nx_ufs.parent), capture_output=True, text=True)\n"
+                  "        _nx_st = _nx_subprocess.run(['patch', '-p1', '-i', str(_nx_patch)], cwd=str(_nx_ufs.parent), capture_output=True, text=True)\n"
                   "        if _nx_st.returncode != 0 or 'NativeUfs: pre-stop rejection:' not in _nx_ufs.read_text():\n"
                   "            raise SystemExit('NX729J pre-stop-reject apply failed: ' + (_nx_st.stdout + _nx_st.stderr))\n"
               )
