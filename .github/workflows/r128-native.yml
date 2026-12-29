@@ -270,6 +270,17 @@ jobs:
           else:
               print('ArmDTPlatform/ArmCpu: compiler accepts driver flags unchanged')
           PY
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('UniXNU/drivers/ShengUfs/SmmuTakeover.h')
+          s=p.read_text()
+          old="    bool canMove = translates && (s2cr & 255) < banks && (s2cr & 255) + movable >= banks;"
+          new="    bool canMove = movable && translates && (s2cr & 255) < banks;"
+          if s.count(old)!=1:
+              raise SystemExit('SmmuTakeover canMove anchor drift')
+          p.write_text(s.replace(old,new,1))
+          print('NX729J: allow moving UFS stream from firmware low bank')
+          PY
           python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
       - name: Seal native kernel before static prelink
         run: |
