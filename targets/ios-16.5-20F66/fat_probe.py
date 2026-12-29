@@ -8,7 +8,7 @@ import tomllib
 
 from verify import need, read_apple, check_generated
 
-ARGS = ['-v', 'serial=0', 'cpus=1', 'qcom-usb-debug=1', 'native-ufs-root=1', 'pmgr=2']
+ARGS = ['-v', 'serial=0', 'cpus=1', 'qcom-usb-debug=1', 'native-ufs-root=1', 'pmgr=2', 'native-source-storage=1']
 MIB = 64
 
 # D221AP Erase / 20F66: unmodified StaticTrustCache then Cryptex1,SystemTrustCache.
