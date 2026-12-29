@@ -52,6 +52,7 @@ def validate(files, record, kernel, tree, trust, policies=None):
         seed=decoded['/device-tree/chosen'].pop('random-seed', b'')
         need(len(seed)==256 and any(seed), 'FAT seed')
     need(actual == expected, 'FAT ADT mismatch')
+    need(actual['/device-tree/chosen/memory-map'].get('RootPolicies') == bytes(16), 'FAT RootPolicies placeholder')
     return adt
 
 
