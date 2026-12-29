@@ -1,0 +1,14 @@
+diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -690,6 +690,10 @@
+ 	/* Initialize the file systems. */
+ 	bsd_init_kprintf("calling vfsinit\n");
+ 	vfsinit();
++	/* Optional source storage runtime registers after the IOKit bootstrap. */
++	extern void native_source_storage_start(void) __attribute__((weak_import));
++	if (&native_source_storage_start)
++		native_source_storage_start();
+ 
+ #if CONFIG_PROC_UUID_POLICY
+ 	/* Initialize proc_uuid_policy subsystem */
