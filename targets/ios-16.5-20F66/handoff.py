@@ -143,8 +143,8 @@ int probe(const UINT8 *image, UINTN n, const UINT8 *tree, UINTN size,
   if(n>KERNEL_LIMIT || ParseKernel(image,n,&k)!=EFI_SUCCESS) return 1;
   if(!AdtNode(tree,size,&at,0,3,&r,&t,&a,&p,&window,&floor,&packed,&x,&cap,&in)
      || at!=size || !AdtWindowConsistent(floor,x)) return 2;
-  if(packed || r!=MAX_UINTN || a!=MAX_UINTN || p!=MAX_UINTN || x!=MAX_UINTN ||
-     t==MAX_UINTN || !IsZeroBuffer(tree+t,16)) return 3;
+  if(packed || r!=MAX_UINTN || a!=MAX_UINTN || p==MAX_UINTN || x!=MAX_UINTN ||
+     t==MAX_UINTN || !IsZeroBuffer(tree+t,16) || !IsZeroBuffer(tree+p,16)) return 3;
   if(!ValidTrustCaches(cache,bytes)) return 4;
   if(!window) window=WINDOW_SIZE;
   if(k.Base>MAX_UINT64-window) return 5;
