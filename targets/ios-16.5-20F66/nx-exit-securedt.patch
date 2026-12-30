@@ -1,10 +1,9 @@
 --- a/pexpert/gen/device_tree.c
 +++ b/pexpert/gen/device_tree.c
-@@ -229,6 +229,30 @@
+@@ -229,6 +229,29 @@
  }
  
  /* NX729J R7B: metadata only, never retain DT pointers or property data. */
-+#include <libkern/libkern.h>
 +/* Include after the XNU 8796 SecureDT and printf declarations.
 + * Call once after successful SecureDT initialization. Observation only. */
 +static void nx_exit_channel_read(void) {
@@ -31,7 +30,7 @@
  static int nx7_first[8];
  static int nx7_seen;
  static int
-@@ -286,6 +310,7 @@
+@@ -286,6 +309,7 @@
  	if (DTInitialized && nx7_seen < 0x7fffffff) {
  		if (nx7_seen == 0) {
  			nx7_sample(nx7_first);

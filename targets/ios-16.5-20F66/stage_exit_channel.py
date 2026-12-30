@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 PATCHES = {
     'nx-exit-channel-profile.patch': '58003787c6d04fda0c155da14a449e38c2984e4a7334763f49afc9075a458f59',
     'nx-exit-channel-loader.patch': 'f6504b7fccc4ac999ec37950192217686e3c904bc5f20b72fa488888931cd55c',
-    'nx-exit-securedt.patch': 'cace5bc0e880874425a5559b3673e491fae722b53aafdfd4d6916bcbbf3072e4',
+    'nx-exit-securedt.patch': '034966d6bb7d5bcd04b0c97b2f438fccdf543d7010a3af38a5cb1cd48fd9f5d4',
 }
 
 
