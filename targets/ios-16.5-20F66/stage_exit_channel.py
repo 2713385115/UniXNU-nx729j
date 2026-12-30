@@ -106,7 +106,7 @@ def stage_handoff():
     if 'NX729J exit-trace' not in s:
         s = once_replace(s,
                          'typedef size_t UINTN; typedef int BOOLEAN; typedef char CHAR8; typedef int EFI_STATUS;\n#define STATIC static\n',
-                         'typedef size_t UINTN; typedef int BOOLEAN; typedef char CHAR8; typedef int EFI_STATUS;\ntypedef void *EFI_EVENT;\n#define EFIAPI\n#define STATIC static\n',
+                         'typedef size_t UINTN; typedef int BOOLEAN; typedef char CHAR8; typedef int EFI_STATUS;\ntypedef void *EFI_EVENT;\n#define EFIAPI __attribute__((unused))\n#define STATIC static\n',
                          'handoff shim')
         s = once_replace(s,
                          '  UINTN x=MAX_UINTN, cap=0, in=MAX_UINTN;\n',
