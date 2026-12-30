@@ -272,6 +272,7 @@ jobs:
           PY
           cp "$PWD/device/targets/ios-16.5-20F66/pre-stop-reject.patch" UniXNU/pre-stop-reject.patch
           cp "$PWD/device/targets/ios-16.5-20F66/r44-bank2-inventory.patch" UniXNU/r44-bank2-inventory.patch
+          cp "$PWD/device/targets/ios-16.5-20F66/post46-queue-mode.patch" UniXNU/post46-queue-mode.patch
           python3 - <<'PY'
           from pathlib import Path
           p=Path('UniXNU/scripts/build-sheng-source-storage.py')
@@ -290,7 +291,8 @@ jobs:
                   "                return _q / name\n"
                   "        raise SystemExit('NX729J patch file not found: ' + name)\n"
                   "    _nx_patches = (('pre-stop-reject.patch', 'NativeUfs: pre-stop rejection:'),\n"
-                  "                   ('r44-bank2-inventory.patch', 'UFSRO begin '))\n"
+                  "                   ('r44-bank2-inventory.patch', 'UFSRO begin '),\n"
+                  "                   ('post46-queue-mode.patch', 'UFSQ cap='))\n"
                   "    for _nx_name, _nx_marker in _nx_patches:\n"
                   "        if _nx_marker in _nx_ufs.read_text():\n"
                   "            continue\n"

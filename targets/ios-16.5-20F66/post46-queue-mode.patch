@@ -1,0 +1,27 @@
+--- a/NativeUfs.cpp
++++ b/NativeUfs.cpp
+@@ -1637,6 +1637,24 @@
+       if (reject) {
+         IOLog ("NativeUfs: pre-stop rejection: %s slot=%u smr=%x s2cr=%x\n",
+                reject, pre.slot, pre.smr, pre.s2cr);
++        {
++          const uintptr_t hc = gHost.hc;
++          const unsigned cap = read32(hc, 0), ver = read32(hc, 8);
++          const unsigned hce = read32(hc, 0x34), hcs = read32(hc, 0x30);
++          const bool supported = (cap & (1U<<30)) != 0;
++          const bool ready = cap && cap != ~0U && ver && ver != ~0U &&
++              hce != ~0U && (hce & 1U) && hcs != ~0U;
++          const bool sampled = ready && supported;
++          const unsigned cfg = sampled ? read32(hc, 0x300) : 0;
++          const bool known = ready && (!sampled || cfg != ~0U);
++          const bool legacy = known && !(cfg & 1U);
++          IOLog("UFSQ cap=%x ver=%x hce=%x hcs=%x cfg_read=%u cfg=%x mode=%s\n",
++              cap,ver,hce,hcs,(unsigned)sampled,cfg,legacy?"legacy":known?"mcq":"unknown");
++          if (legacy) {
++            const unsigned tr=read32(hc,0x58), tm=read32(hc,0x78);
++            IOLog("UFSQ legacy tr=%x tm=%x\n",tr,tm);
++          }
++        }
+         // Rejected plan only. Sample mapping metadata; no context-bank access.
+         const uint32_t id0 = read32 (base, 0x20), id1 = read32 (base, 0x24);
+         const unsigned groups = id0 & 255U, banks = id1 & 255U;
