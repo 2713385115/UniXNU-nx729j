@@ -1,0 +1,72 @@
+--- a/DarwinBoot.c
++++ b/DarwinBoot.c
+@@ -289,8 +289,9 @@
+ 
+ STATIC
+ BOOLEAN
+-AdtNode (CONST UINT8 *Data, UINTN Size, UINTN *Offset, UINTN Depth, UINTN ParentPath, UINTN *RamdiskOffset, UINTN *TrustCacheOffset, UINTN *AddonOffset, UINTN *PolicyOffset, UINT64 *WindowSize, UINT64 *WindowFloor, BOOLEAN *KeepPacked, UINTN *ExcludedOffset, UINTN *ExcludedCapacity, UINTN *InputsOffset)
+-{
++AdtNode (CONST UINT8 *Data, UINTN Size, UINTN *Offset, UINTN Depth, UINTN ParentPath, UINTN *RamdiskOffset, UINTN *TrustCacheOffset, UINTN *AddonOffset, UINTN *PolicyOffset, UINT64 *WindowSize, UINT64 *WindowFloor, BOOLEAN *KeepPacked, UINTN *ExcludedOffset, UINTN *ExcludedCapacity, UINTN *InputsOffset, UINTN *TraceOffset)
++{
++  UINTN TraceCandidate = MAX_UINTN;
+   UINT32 Properties;
+   UINT32 Children;
+   UINT32 Length;
+@@ -344,6 +345,10 @@
+       if ((Candidate != MAX_UINTN) || (Length != 16)) { return FALSE; }
+       Candidate = *Offset;
+     }
++    if (AsciiStrCmp ((CONST CHAR8 *)(Data + *Offset - 36), "nx729j-ufs-exit-trace") == 0) {
++      if (TraceCandidate != MAX_UINTN || Length != 16 || !IsZeroBuffer (Data + *Offset, Length)) { return FALSE; }
++      TraceCandidate = *Offset;
++    }
+     if (AsciiStrCmp ((CONST CHAR8 *)(Data + *Offset - 36), "TrustCache") == 0) {
+       if ((TrustCandidate != MAX_UINTN) || (Length != 16)) { return FALSE; }
+       TrustCandidate = *Offset;
+@@ -386,6 +391,10 @@
+   if (Depth == 0) { Path = 0; }
+   if ((Depth == 1) && (ParentPath == 0) && (NameLength == 7) && (CompareMem (Name, "chosen", 7) == 0)) { Path = 1; }
+   if ((Depth == 2) && (ParentPath == 1) && (NameLength == 11) && (CompareMem (Name, "memory-map", 11) == 0)) { Path = 2; }
++  if (TraceCandidate != MAX_UINTN) {
++    if (Path != 1 || *TraceOffset != MAX_UINTN) { return FALSE; }
++    *TraceOffset = TraceCandidate;
++  }
+   if ((Path == 2) && (Candidate != MAX_UINTN)) {
+     if (*RamdiskOffset != MAX_UINTN) { return FALSE; }
+     *RamdiskOffset = Candidate;
+@@ -422,7 +431,7 @@
+   }
+   if (Children > (Size - *Offset) / 8) { return FALSE; }
+   for (Index = 0; Index < Children; Index++) {
+-    if (!AdtNode (Data, Size, Offset, Depth + 1, Path, RamdiskOffset, TrustCacheOffset, AddonOffset, PolicyOffset, WindowSize, WindowFloor, KeepPacked, ExcludedOffset, ExcludedCapacity, InputsOffset)) { return FALSE; }
++    if (!AdtNode (Data, Size, Offset, Depth + 1, Path, RamdiskOffset, TrustCacheOffset, AddonOffset, PolicyOffset, WindowSize, WindowFloor, KeepPacked, ExcludedOffset, ExcludedCapacity, InputsOffset, TraceOffset)) { return FALSE; }
+   }
+   return TRUE;
+ }
+@@ -958,6 +967,7 @@
+   )
+ {
+   EFI_STATUS                      Status;
++  UINTN TraceOffset = MAX_UINTN;
+   EFI_SIMPLE_FILE_SYSTEM_PROTOCOL  *Fs;
+   EFI_FILE_PROTOCOL               *Root;
+   VOID                            *Image;
+@@ -1094,7 +1104,7 @@
+   OutsideOffset = MAX_UINTN;
+   OutsideCapacity = 0;
+   if (!FindOutsideTable (Tree, TreeSize, &OutsideOffset, &OutsideCapacity)) { OutsideOffset = MAX_UINTN; }
+-  if (!AdtNode (Tree, TreeSize, &Offset, 0, 3, &RamdiskOffset, &TrustCacheOffset, &AddonOffset, &PolicyOffset, &WindowSize, &WindowFloor, &KeepPacked, &ExcludedOffset, &ExcludedCapacity, &InputsOffset) || (Offset != TreeSize)) { Status = EFI_COMPROMISED_DATA; goto Fail; }
++  if (!AdtNode (Tree, TreeSize, &Offset, 0, 3, &RamdiskOffset, &TrustCacheOffset, &AddonOffset, &PolicyOffset, &WindowSize, &WindowFloor, &KeepPacked, &ExcludedOffset, &ExcludedCapacity, &InputsOffset, &TraceOffset) || (Offset != TreeSize)) { Status = EFI_COMPROMISED_DATA; goto Fail; }
+   if (!AdtWindowConsistent (WindowFloor, ExcludedOffset)) { Status = EFI_COMPROMISED_DATA; goto Fail; }
+   if (KeepPacked && (!RamdiskPacked || (RamdiskOffset == MAX_UINTN))) { Status = EFI_COMPROMISED_DATA; goto Fail; }
+   if (WindowSize == 0) { WindowSize = WINDOW_SIZE; }
+@@ -1406,6 +1416,9 @@
+   }
+   DEBUG ((DEBUG_ERROR, "ID_AA64PFR0_EL1  0x%lx\n", READ_SYSREG (id_aa64pfr0_el1)));
+   DEBUG ((DEBUG_ERROR, "\nExiting boot services. A green square in the bottom-right\ncorner marks the loader handoff before the kernel branch.\n"));
++  if (TraceOffset != MAX_UINTN) {
++    if (TreeSize < 16 || TraceOffset > TreeSize - 16) { Status = EFI_COMPROMISED_DATA; goto Fail; }
++  }
+   for (Attempt = 0; Attempt < 3; Attempt++) {
+     MapSize = Capacity;
+     Status = gBS->GetMemoryMap (&MapSize, Map, &Key, &Stride, &Version);

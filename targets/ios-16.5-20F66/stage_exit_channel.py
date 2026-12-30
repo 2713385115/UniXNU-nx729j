@@ -1,9 +1,10 @@
 """NX729J 20F66 exit-trace channel: stage reviewed observation-only patches.
 
 Runs in the disposable device checkout before cloud.py stage. Pins the three
-GPT-delivered patch files, adds the /chosen 16-byte zero placeholder, inserts
-the XNU reader after nx729j-538-chosen, applies the DarwinBoot writer to every
-R4DarwinBoot stage/reference, and makes the final FAT ADT check explicit.
+reviewed patch files, adds the /chosen 16-byte zero placeholder, inserts
+the XNU reader after nx729j-538-chosen, applies the control loader (no
+exit-event registration and no writer) to every R4DarwinBoot stage/reference,
+and makes the final FAT ADT check explicit.
 """
 from pathlib import Path
 import hashlib
@@ -15,7 +16,7 @@ import tomllib
 HERE = Path(__file__).resolve().parent
 PATCHES = {
     'nx-exit-channel-profile.patch': '58003787c6d04fda0c155da14a449e38c2984e4a7334763f49afc9075a458f59',
-    'nx-exit-channel-loader.patch': 'f6504b7fccc4ac999ec37950192217686e3c904bc5f20b72fa488888931cd55c',
+    'nx-exit-channel-loader-control.patch': 'b319c8de8629b441594d9a453a9328da8a86a5fa0c2cc0a60735b6b234751311',
     'nx-exit-securedt.patch': '034966d6bb7d5bcd04b0c97b2f438fccdf543d7010a3af38a5cb1cd48fd9f5d4',
 }
 
@@ -85,20 +86,23 @@ def stage_qualification():
 def stage_r4_driver():
     p = HERE / 'r4_driver.py'
     s = p.read_text(encoding='utf-8')
-    if 'nx-exit-channel-loader.patch' not in s:
+    if 'nx-exit-channel-loader-control.patch' not in s:
         a = '    for name,s in new.items():(out/DR/name).write_bytes(s.encode())\n    return patch.encode()\n'
         b = (
             '    for name,s in new.items():(out/DR/name).write_bytes(s.encode())\n'
             '    import subprocess as _nx_subprocess\n'
-            "    _nx_loader = Path(__file__).resolve().parent / 'nx-exit-channel-loader.patch'\n"
+            "    _nx_loader = Path(__file__).resolve().parent / 'nx-exit-channel-loader-control.patch'\n"
             "    _nx_st = _nx_subprocess.run(['git','apply',str(_nx_loader)],cwd=str(out/DR),capture_output=True,text=True)\n"
-            "    if _nx_st.returncode != 0 or 'nx_exit_mark' not in (out/DR/'DarwinBoot.c').read_text() or not (out/DR/'nx-exit-mark.h').is_file():\n"
-            "        raise ValueError('nx-exit writer patch failed: ' + (_nx_st.stderr or _nx_st.stdout)[-300:])\n"
+            "    _nx_text = (out/DR/'DarwinBoot.c').read_text()\n"
+            "    _nx_bad = any(_t in _nx_text for _t in ('nx_exit_mark','NxExitNotify','TraceEvent','gBS->CreateEvent','CloseEvent'))\n"
+            "    if (_nx_st.returncode != 0 or _nx_bad or (out/DR/'nx-exit-mark.h').exists()\n"
+            "            or 'TraceOffset != MAX_UINTN' not in _nx_text\n"
+            "            or 'TreeSize < 16 || TraceOffset > TreeSize - 16' not in _nx_text):\n"
+            "        raise ValueError('nx-exit control loader patch failed: ' + (_nx_st.stderr or _nx_st.stdout)[-300:])\n"
             '    return patch.encode()\n'
         )
         s = once_replace(s, a, b, 'r4_driver stage')
         p.write_text(s, encoding='utf-8', newline='\n')
-
 
 def stage_handoff():
     p = HERE / 'handoff.py'
@@ -155,8 +159,8 @@ def main():
     stage_r4_driver()
     stage_handoff()
     compile_check()
-    print('NX729J exit-trace staging passed: profile placeholder, XNU reader after 538-chosen, '
-          'R4 writer on stage/reference, final FAT ADT check and host probe signature updated.')
+    print('NX729J exit-trace control staging passed: profile placeholder, XNU reader after 538-chosen, '
+          'control loader without NxExitNotify event registration on stage/reference, final FAT ADT check and host probe signature updated.')
 
 
 if __name__ == '__main__':
