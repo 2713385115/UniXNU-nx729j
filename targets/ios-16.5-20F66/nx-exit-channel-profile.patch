@@ -1,0 +1,6 @@
+--- a/profile.toml.in
++++ b/profile.toml.in
+@@ -100,2 +100,3 @@
+ [adt.chosen.bytes]
++"nx729j-ufs-exit-trace" = "00000000000000000000000000000000"
+ "boot-manifest-hash" = "0e85ab6bedc8fda6245581102ead004aa77adfe532b118f79447d35705f4c4f782fb5b31bf5711046946f9ecd855b1d1"

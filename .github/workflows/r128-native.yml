@@ -91,6 +91,8 @@ jobs:
               p.write_text(s.replace(old, old+'    "RamBlock",\n', 1))
           print([l for l in p.read_text().splitlines() if 'RamBlock' in l or 'ShengUfs' in l])
           PY
+      - name: NX729J exit trace channel patch preparation (profile, XNU reader, R4 writer)
+        run: python3 device/targets/ios-16.5-20F66/stage_exit_channel.py
       - name: Stage isolated iPhone X profile
         run: |
           set -euo pipefail
@@ -303,6 +305,8 @@ jobs:
               p.write_text(s.replace(anchor, anchor + inject, 1))
           PY
           python3 UniXNU/unixnu build kernel -D probe --os ios-16.5-20F66 --skip-prelink -j 1
+      - name: Verify compiled XNU exit-trace read call site
+        run: python3 device/targets/ios-16.5-20F66/verify_exit_compiled.py
       - name: Seal native kernel before static prelink
         run: |
           set -euo pipefail

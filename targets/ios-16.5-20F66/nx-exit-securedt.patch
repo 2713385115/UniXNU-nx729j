@@ -1,0 +1,41 @@
+--- a/pexpert/gen/device_tree.c
++++ b/pexpert/gen/device_tree.c
+@@ -229,6 +229,30 @@
+ }
+ 
+ /* NX729J R7B: metadata only, never retain DT pointers or property data. */
++#include <libkern/libkern.h>
++/* Include after the XNU 8796 SecureDT and printf declarations.
++ * Call once after successful SecureDT initialization. Observation only. */
++static void nx_exit_channel_read(void) {
++    DTEntry chosen = NULL;
++    const void *value = NULL;
++    unsigned int length = 0;
++    const unsigned char expected[16]={'U','F','X','1',1,0,0,0,16,0,0,0,'T','S','T','1'};
++    const char *state = "no-chosen";
++    if (SecureDTLookupEntry(NULL,"/chosen",&chosen)==kSuccess && chosen) {
++        state="missing";
++        if (SecureDTGetProperty(chosen,"nx729j-ufs-exit-trace",&value,&length)==kSuccess) {
++            state="invalid";
++            if (value && length==16) {
++                unsigned int diff=0,any=0;
++                const unsigned char *v=(const unsigned char *)value;
++                for (unsigned i=0;i<16;i++){diff|=v[i]^expected[i];any|=v[i];}
++                state=!any?"zero":!diff?"marked":"invalid";
++            }
++        }
++    }
++    printf("NX729J EXITTRACE state=%s len=%u\n",state,length);
++}
++
+ static int nx7_first[8];
+ static int nx7_seen;
+ static int
+@@ -286,6 +310,7 @@
+ 	if (DTInitialized && nx7_seen < 0x7fffffff) {
+ 		if (nx7_seen == 0) {
+ 			nx7_sample(nx7_first);
++			nx_exit_channel_read();
+ 		}
+ 		nx7_seen++;
+ 	}
