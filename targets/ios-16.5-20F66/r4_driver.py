@@ -175,6 +175,8 @@ def stage(u,fw,target,out):
     out.mkdir()
     shutil.copytree(pkg,out/'DarwinBootPkg')
     for name,s in new.items():(out/DR/name).write_bytes(s.encode())
+    import runpy
+    runpy.run_path(str(target/"stage_iort.py"))["stage_iort"](out/DR,target/"darwin-iort.patch")
     return patch.encode()
 def compare_module(u,fw,target,out):
     import tempfile

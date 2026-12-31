@@ -1,0 +1,74 @@
+--- a/DarwinBoot.c
++++ b/DarwinBoot.c
+@@ -286,6 +286,8 @@
+   }
+   return Found ? EFI_SUCCESS : EFI_LOAD_ERROR;
+ }
++
++#include "nx-iort-probe.h"
+ 
+ STATIC
+ BOOLEAN
+@@ -1405,6 +1407,12 @@
+             TGran16, (TGran16 != 0) ? "supported" : "NOT supported"));
+   }
+   DEBUG ((DEBUG_ERROR, "ID_AA64PFR0_EL1  0x%lx\n", READ_SYSREG (id_aa64pfr0_el1)));
++  {
++    UINT32 Total, Done, Hits;
++    CONST CHAR8 *State = NxIortProbe (&Total, &Done, &Hits);
++    DEBUG ((DEBUG_ERROR, "NXIORT state=%a total=%u scanned=%u hits=%u\n", State, Total, Done, Hits));
++    Print (L"NXIORT state=%a total=%u scanned=%u hits=%u\n", State, Total, Done, Hits);
++  }
+   DEBUG ((DEBUG_ERROR, "\nExiting boot services. A green square in the bottom-right\ncorner marks the loader handoff before the kernel branch.\n"));
+   for (Attempt = 0; Attempt < 3; Attempt++) {
+     MapSize = Capacity;
+--- /dev/null
++++ b/nx-iort-probe.h
+@@ -0,0 +1,47 @@
++/* NX729J/r48 only. Firmware protocol slots, not MMIO. */
++typedef INT32 (EFIAPI *NX_OPEN)(VOID *, CONST CHAR8 *);
++typedef INT32 (EFIAPI *NX_COUNT)(VOID *, UINT32 *);
++typedef INT32 (EFIAPI *NX_BUF)(VOID *, VOID *, UINT32);
++typedef INT32 (EFIAPI *NX_PROP)(VOID *, CONST CHAR8 *, UINT32 *);
++typedef INT32 (EFIAPI *NX_STR)(VOID *, CONST CHAR8 *, CHAR8 *, UINT32);
++
++STATIC CONST CHAR8 *NxIortProbe(UINT32 *Total, UINT32 *Done, UINT32 *Hits) {
++  EFI_GUID Id = {0x0389b776,0x625f,0x11eb,{0x83,0xbe,0xc7,0x41,0xa9,0x13,0xde,0x34}};
++  VOID **P = NULL;
++  UINT64 Parent[2]={0}, Child[2];
++  UINT32 Sizes[34]={0}, I,J,K,N,Used=0,Pos=0,Type;
++  CHAR8 Names[2048],Path[80],Name[32];
++  EFI_STATUS S=gBS->LocateProtocol(&Id,NULL,(VOID **)&P);
++  *Total=*Done=*Hits=0;
++  if (EFI_ERROR(S)||!P) return "no_protocol";
++  if (!P[6]||!P[5]||!P[13]||!P[14]||!P[20]||!P[19]) return "no_methods";
++  if (((NX_OPEN)P[6])(Parent,"/soc/iort")) return "node_open_failed";
++  if (((NX_COUNT)P[5])(Parent,Total)) return "count_failed";
++  if (*Total>34) return "count_limit";
++  if (!*Total) return "absent";
++  if (((NX_BUF)P[13])(Parent,Sizes,*Total)) return "sizes_failed";
++  for(I=0;I<*Total;I++){
++    if (!Sizes[I]||Sizes[I]>sizeof(Names)-Used) return "size_limit";
++    Used+=Sizes[I];
++  }
++  SetMem(Names,sizeof(Names),0xff);
++  if (((NX_BUF)P[14])(Parent,Names,Used)) return "names_failed";
++  for(I=0;I<*Total;I++){
++    N=Sizes[I]; if(N<2||N>sizeof(Path)-10||Names[Pos+N-1]!=0) return "bad_name";
++    CopyMem(Path,"/soc/iort/",10);
++    for(J=0;J<N-1;J++){if(Names[Pos+J]<=0||Names[Pos+J]=='/')return "bad_name";}
++    CopyMem(Path+10,Names+Pos,N); Pos+=N;
++    ZeroMem(Child,sizeof(Child));
++    if (((NX_OPEN)P[6])(Child,Path)) return "child_failed";
++    if (((NX_PROP)P[20])(Child,"Type",&Type)) return "type_failed";
++    if(Type==1){
++      SetMem(Name,sizeof(Name),0xff);
++      if (((NX_STR)P[19])(Child,"DevObjectName",Name,sizeof(Name))) return "property_failed";
++      for(K=0;K<sizeof(Name)&&Name[K];K++){}
++      if (!K||K==sizeof(Name)) return "bad_property";
++      if(K==7&&!CompareMem(Name,"UFS_MEM",7)) ++*Hits;
++    }
++    ++*Done;
++  }
++  return *Hits==0?"absent":(*Hits==1?"unique":"ambiguous");
++}
