@@ -131,6 +131,10 @@ static UINT64 U64(const void *p){UINT64 v;memcpy(&v,p,8);return v;}
     code = section('#define WINDOW_SIZE', 'STATIC EFI_HANDLE')
     code += section('STATIC\nEFI_STATUS\nParseKernelHeader', 'STATIC\nEFI_STATUS\nGetMap')
     code += section('STATIC\nVOID\nPlaceImage (', '// The table for free memory outside the window')
+    # IORT is invoked by the firmware handoff, not by this host parser.
+    # Strip only its standalone include; an actual new call must fail compilation.
+    code = ''.join(line for line in code.splitlines(keepends=True)
+                   if line.rstrip('\r\n') != '#include "nx-iort-probe.h"')
     return header + code + """
 int probe(const UINT8 *image, UINTN n, const UINT8 *tree, UINTN size,
           const UINT8 *cache, UINTN bytes, UINT64 *out) {
