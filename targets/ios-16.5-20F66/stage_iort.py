@@ -1,7 +1,7 @@
 """Apply only in an isolated staged DarwinBootPkg/Driver, never to upstream."""
 import hashlib, pathlib, subprocess, tempfile
 P=pathlib.Path
-PIN="fade79608cb8e5d2ed1d9ddda7fcd4d770e81e872f36a70f62633ba89e791663"
+PIN="d48e5cd6f6218bc637d1d2ec761cee7f335e1fa7770ade944bbeb97a1fc9dbe5"
 def stage_iort(driver, patch):
     delta=P(patch).read_bytes().replace(b"\r\n", b"\n")
     if hashlib.sha256(delta).hexdigest()!=PIN: raise ValueError("unexpected iort patch")

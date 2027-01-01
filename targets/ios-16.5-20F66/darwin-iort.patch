@@ -24,7 +24,7 @@
      MapSize = Capacity;
 --- /dev/null
 +++ b/nx-iort-probe.h
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,84 @@
 +/* NX729J/r48 only. Firmware protocol slots, not MMIO. */
 +typedef INT32 (EFIAPI *NX_OPEN)(VOID *, CONST CHAR8 *);
 +typedef INT32 (EFIAPI *NX_COUNT)(VOID *, UINT32 *);
@@ -32,11 +32,44 @@
 +typedef INT32 (EFIAPI *NX_PROP)(VOID *, CONST CHAR8 *, UINT32 *);
 +typedef INT32 (EFIAPI *NX_STR)(VOID *, CONST CHAR8 *, CHAR8 *, UINT32);
 +
++typedef INT32 (EFIAPI *NX_READ)(VOID *,CONST CHAR8 *,VOID *,UINT32);
++STATIC CONST CHAR8 *NxSidRead(VOID **P,VOID *Root,CHAR8 *Base,UINT32 L,UINT32 *Total,UINT32 *Done){
++  UINT64 Node[2]={0},Leaf[2];
++  UINT32 Handles[2]={0},Sizes[8]={0},W[5],I,J,M,Used=0,Pos=0;
++  CHAR8 Names[512],Path[160];
++  *Total=*Done=0;
++  if(!P[21]||!P[11])return "no_methods";
++  if(((NX_READ)P[21])(Root,"instance_handles",Handles,8))return "handles_failed";
++  CopyMem(Path,Base,L); CopyMem(Path+L,"/SIDMappings",13); L+=12;
++  if(((NX_OPEN)P[6])(Node,Path))return "mapping_open_failed";
++  if(((NX_COUNT)P[5])(Node,Total))return "count_failed";
++  if(*Total>8)return "output_limit";
++  if(!*Total)return "empty";
++  if(((NX_BUF)P[13])(Node,Sizes,*Total))return "sizes_failed";
++  for(I=0;I<*Total;I++){if(Sizes[I]<2||Sizes[I]>sizeof(Names)-Used||Sizes[I]>sizeof(Path)-L-1)return "size_limit";Used+=Sizes[I];}
++  SetMem(Names,sizeof(Names),0xff);
++  if(((NX_BUF)P[14])(Node,Names,Used))return "names_failed";
++  Path[L]='/';
++  for(I=0;I<*Total;I++){
++    CHAR8 *S=Names+Pos;UINT32 N=Sizes[I];
++    if(S[N-1]|| (N==2&&S[0]=='.') || (N==3&&S[0]=='.'&&S[1]=='.'))return "bad_name";
++    for(J=0;J+1<N;J++)if(!S[J]||S[J]=='/')return "bad_name";
++    CopyMem(Path+L+1,S,N);Pos+=N;ZeroMem(Leaf,sizeof(Leaf));ZeroMem(W,sizeof(W));
++    if(((NX_OPEN)P[6])(Leaf,Path))return "child_failed";
++    if(((NX_READ)P[11])(Leaf,"WWWWW",W,20))return "property_failed";
++    M=(W[4]==Handles[0]?1U:0U)|(W[4]==Handles[1]?2U:0U);
++    Print(L"NXSID row=%u w=%08x,%08x,%08x,%08x matchmask=%u\n",I,W[0],W[1],W[2],W[3],M);
++    ++*Done;
++  }
++  return "complete";
++}
++
 +STATIC CONST CHAR8 *NxIortProbe(UINT32 *Total, UINT32 *Done, UINT32 *Hits) {
 +  EFI_GUID Id = {0x0389b776,0x625f,0x11eb,{0x83,0xbe,0xc7,0x41,0xa9,0x13,0xde,0x34}};
 +  VOID **P = NULL;
 +  UINT64 Parent[2]={0}, Child[2];
 +  UINT32 Sizes[34]={0}, I,J,K,N,Used=0,Pos=0,Type;
++  UINT32 MatchLen=0; CHAR8 Match[80];
 +  CHAR8 Names[2048],Path[80],Name[32];
 +  EFI_STATUS S=gBS->LocateProtocol(&Id,NULL,(VOID **)&P);
 +  *Total=*Done=*Hits=0;
@@ -66,9 +99,13 @@
 +      if (((NX_STR)P[19])(Child,"DevObjectName",Name,sizeof(Name))) return "property_failed";
 +      for(K=0;K<sizeof(Name)&&Name[K];K++){}
 +      if (!K||K==sizeof(Name)) return "bad_property";
-+      if(K==7&&!CompareMem(Name,"UFS_MEM",7)) ++*Hits;
++      if(K==7&&!CompareMem(Name,"UFS_MEM",7)) { ++*Hits; MatchLen=9+N; CopyMem(Match,Path,MatchLen+1); }
 +    }
 +    ++*Done;
++  }
++  if(*Hits==1){
++    UINT32 T,D;CONST CHAR8 *St=NxSidRead(P,Parent,Match,MatchLen,&T,&D);
++    Print(L"NXSID state=%a total=%u scanned=%u\n",St,T,D);
 +  }
 +  return *Hits==0?"absent":(*Hits==1?"unique":"ambiguous");
 +}
