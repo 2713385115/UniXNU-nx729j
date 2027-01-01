@@ -390,14 +390,17 @@ jobs:
       - name: Keep the stage 2 logger in the payload test
         if: env.STAGE3 == 'true'
         run: python3 device/targets/ios-16.5-20F66/stage_logger.py uefi probe
-      - name: Apply r48 config-volume read-only probe to UniXNU source
+      - name: Apply r48 config-volume and r64 NXVOL-visible patches to UniXNU source
         if: env.JOINT == 'true'
         run: |
           set -euo pipefail
-          patch="$PWD/device/targets/ios-16.5-20F66/r48-config-volume.patch"
-          git -C UniXNU apply --check "$patch"
-          git -C UniXNU apply "$patch"
-          grep -F 'NXVOL config source=%a' UniXNU/package/UniXNUPkg/Library/UniXNULib/Config.c
+          base="$PWD/device/targets/ios-16.5-20F66/r48-config-volume.patch"
+          visible="$PWD/device/targets/ios-16.5-20F66/r64-nxvol-visible.patch"
+          git -C UniXNU apply --check "$base"
+          git -C UniXNU apply "$base"
+          git -C UniXNU apply --check "$visible"
+          git -C UniXNU apply "$visible"
+          grep -F 'NXVOL=%a  config: %s' UniXNU/package/UniXNUPkg/Library/UniXNULib/Config.c
       - name: Build UniXNU package for AARCH64 DEBUG
         if: env.JOINT == 'true'
         id: package

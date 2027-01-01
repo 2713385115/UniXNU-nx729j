@@ -1,0 +1,29 @@
+--- a/package/UniXNUPkg/Library/UniXNULib/Config.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Config.c
+@@ -17,6 +17,8 @@
+ #if !defined (MDE_CPU_AARCH64)
+ #error "UniXNU supports AARCH64 only"
+ #endif
++
++STATIC CONST CHAR8 *mNxVolumeResult = "unknown";
+ 
+ #define UNIXNU_ARCH_NAME        "AARCH64"
+ #define UNIXNU_FALLBACK_LOADER  L"\\EFI\\BOOT\\BOOTAA64.EFI"
+@@ -1535,7 +1537,7 @@
+         Result = "ram-prefix";
+       }
+     }
+-    UniXNULog ("NXVOL config source=%a", Result);
++    mNxVolumeResult = Result;
+   }
+   Config->Volume = Volume;
+   Status         = TomlParse (Text, Size, &Root, Error, sizeof (Error));
+@@ -1589,7 +1591,7 @@
+   }
+ 
+   if (Loaded) {
+-    UnicodeSPrint (Label, sizeof (Label), L"config: %s", (CONST CHAR16 *)PcdGetPtr (PcdUniXNUConfigPath));
++    UnicodeSPrint (Label, sizeof (Label), L"NXVOL=%a  config: %s", mNxVolumeResult, (CONST CHAR16 *)PcdGetPtr (PcdUniXNUConfigPath));
+   } else {
+     //
+     // Built-in fallback. A parse error of a real file is kept in Error so the
