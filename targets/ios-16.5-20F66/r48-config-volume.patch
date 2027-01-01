@@ -1,0 +1,21 @@
+--- a/package/UniXNUPkg/Library/UniXNULib/Config.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Config.c
+@@ -1525,3 +1525,18 @@
++  {
++    STATIC CONST EFI_GUID RamVendor = { 0xA9C6827C, 0x1BD8, 0x410C, { 0x88, 0x5A, 0xC4, 0x65, 0x00, 0xF7, 0xD8, 0x36 } };
++    EFI_DEVICE_PATH_PROTOCOL *Dp = DevicePathFromHandle (Volume);
++    CONST CHAR8 *Result = "unknown";
++    if (Dp != NULL) {
++      Result = "not-ram-prefix";
++      if ((DevicePathType (Dp) == HARDWARE_DEVICE_PATH) &&
++          (DevicePathSubType (Dp) == HW_VENDOR_DP) &&
++          (DevicePathNodeLength (Dp) == sizeof (VENDOR_DEVICE_PATH)) &&
++          CompareGuid (&((VENDOR_DEVICE_PATH *)Dp)->Guid, &RamVendor)) {
++        Result = "ram-prefix";
++      }
++    }
++    UniXNULog ("NXVOL config source=%a", Result);
++  }
+   Config->Volume = Volume;
+   Status         = TomlParse (Text, Size, &Root, Error, sizeof (Error));
+   FreePool (Text);

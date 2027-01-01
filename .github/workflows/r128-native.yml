@@ -141,9 +141,23 @@ jobs:
       - name: R7U stage owner root policies and enable arm64 storage build
         env:
           GH_TOKEN: ${{ github.token }}
+          ROOTS_ZIP_B64_1: ${{ secrets.NX729J_ROOTS_ZIP_B64_1 }}
+          ROOTS_ZIP_B64_2: ${{ secrets.NX729J_ROOTS_ZIP_B64_2 }}
+          ROOTS_ZIP_B64_3: ${{ secrets.NX729J_ROOTS_ZIP_B64_3 }}
         run: |
           set -euo pipefail
-          gh run download 52099624486 -R 2713385115/UniXNU-nx729j -n nx729j-r7u-root-policy -D roots
+          python3 - <<'PY'
+          import base64, hashlib, os
+          from pathlib import Path
+          text = ''.join(os.environ[n] for n in ('ROOTS_ZIP_B64_1', 'ROOTS_ZIP_B64_2', 'ROOTS_ZIP_B64_3'))
+          data = base64.b64decode(text, validate=True)
+          assert hashlib.sha256(data).hexdigest() == 'c9a558cd847dc556020607db410e5aba16e7d9b13e4b27c5e3643d89ed43ceed'
+          out = Path(os.environ['RUNNER_TEMP']) / 'roots-artifact.zip'
+          out.write_bytes(data)
+          print('roots artifact staged: %d bytes sha256=%s' % (len(data), hashlib.sha256(data).hexdigest()))
+          PY
+          rm -rf roots
+          python3 device/targets/ios-16.5-20F66/restore_r7u.py "$RUNNER_TEMP/roots-artifact.zip" roots
           mkdir -p UniXNU/scripts/policies/20F66/OS UniXNU/scripts/policies/20F66/SystemOS
           cp roots/OS/manifest.bin roots/OS/trusted-key.bin roots/OS/verification.json UniXNU/scripts/policies/20F66/OS/
           cp roots/SystemOS/manifest.bin roots/SystemOS/trusted-key.bin roots/SystemOS/verification.json UniXNU/scripts/policies/20F66/SystemOS/
@@ -376,6 +390,14 @@ jobs:
       - name: Keep the stage 2 logger in the payload test
         if: env.STAGE3 == 'true'
         run: python3 device/targets/ios-16.5-20F66/stage_logger.py uefi probe
+      - name: Apply r48 config-volume read-only probe to UniXNU source
+        if: env.JOINT == 'true'
+        run: |
+          set -euo pipefail
+          patch="$PWD/device/targets/ios-16.5-20F66/r48-config-volume.patch"
+          git -C UniXNU apply --check "$patch"
+          git -C UniXNU apply "$patch"
+          grep -F 'NXVOL config source=%a' UniXNU/package/UniXNUPkg/Library/UniXNULib/Config.c
       - name: Build UniXNU package for AARCH64 DEBUG
         if: env.JOINT == 'true'
         id: package
